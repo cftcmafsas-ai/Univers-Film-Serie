@@ -383,7 +383,7 @@ html,body,.shell,#app,main,section,footer{background-color:transparent!important
 <button class="video-platform" type="button" data-platform="INA" data-platform-url="https://www.ina.fr/"><strong>INA</strong><small>Archives audiovisuelles</small></button>
 </div>
 <div id="videoViewer"><div class="section-head"><div><h2 id="viewerTitle">Lecteur intégré</h2><p>Les services compatibles s’affichent ici sans quitter Mon Appli TV.</p></div></div>
-<div class="viewer-search"><input id="videoQuery" type="search" placeholder="Rechercher une vidéo ou coller un lien compatible…"><button class="primary" id="videoSearchButton">Rechercher dans l’application</button><button class="secondary" id="videoCloseButton">Fermer le lecteur</button></div>
+<div class="viewer-search"><input id="videoQuery" type="search" placeholder="Collez le lien d’une vidéo YouTube, Dailymotion, Vimeo ou Tokyvideo…"><button class="primary" id="videoSearchButton">Lire dans Mon Appli TV</button><button class="secondary" id="videoCloseButton">Fermer le lecteur</button></div>
 <div class="viewer-frame"><iframe id="platformFrame" title="Lecteur vidéo intégré" src="about:blank" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
 <p class="viewer-note" id="viewerNote">Certains services interdisent l’intégration dans une autre application. Dans ce cas, leur lecteur ne peut pas être affiché ici.</p></div></section>
 <section class="fifou" id="fifou">
@@ -463,22 +463,45 @@ async function runStory(){
 }
 drawTitles([]);
 
-const platformEmbed={
- "YouTube":q=>"https://www.youtube.com/embed?listType=search&list="+encodeURIComponent(q||"films bandes annonces"),
- "Dailymotion":q=>"https://www.dailymotion.com/embed/video/x8n4w2g",
- "Tokyvideo":q=>"https://www.tokyvideo.com/","Rakuten TV":q=>"https://www.rakuten.tv/fr","Pluto TV":q=>"https://pluto.tv/fr/live-tv",
- "ARTE":q=>"https://www.arte.tv/fr/","france.tv":q=>"https://www.france.tv/","Vimeo":q=>"https://vimeo.com/","Twitch":q=>"https://www.twitch.tv/","TF1+":q=>"https://www.tf1.fr/","M6+":q=>"https://www.m6.fr/","INA":q=>"https://www.ina.fr/"
-};
+function videoEmbedFromInput(raw){
+ let u;try{u=new URL(raw.trim())}catch{return null}
+ const host=u.hostname.toLowerCase().replace(/^www\\./,"");
+ const allowed=["youtube.com","m.youtube.com","youtu.be","youtube-nocookie.com","dailymotion.com","dai.ly","vimeo.com","player.vimeo.com","tokyvideo.com"];
+ if(!allowed.some(h=>host===h||host.endsWith("."+h)))return null;
+ let id="";
+ if(host==="youtu.be")id=u.pathname.split("/").filter(Boolean)[0]||"";
+ else if(host.includes("youtube")){id=u.searchParams.get("v")||((u.pathname.match(/\\/(?:embed|shorts|live)\\/([^/?]+)/)||[])[1]||"");}
+ if(id&&/^[A-Za-z0-9_-]{6,}$/.test(id))return {src:"https://www.youtube-nocookie.com/embed/"+id,title:"YouTube"};
+ if(host==="dai.ly"){id=u.pathname.split("/").filter(Boolean)[0]||"";if(id)return {src:"https://www.dailymotion.com/embed/video/"+encodeURIComponent(id),title:"Dailymotion"}}
+ if(host.endsWith("dailymotion.com")){id=(u.pathname.match(/\\/video\\/([^_/?]+)/)||[])[1]||"";if(id)return {src:"https://www.dailymotion.com/embed/video/"+encodeURIComponent(id),title:"Dailymotion"}}
+ if(host==="vimeo.com"||host==="player.vimeo.com"){id=(u.pathname.match(/\\/(?:video\\/)?(\\d+)/)||[])[1]||"";if(id)return {src:"https://player.vimeo.com/video/"+id,title:"Vimeo"}}
+ // Tokyvideo: accept only a provider-supplied embed URL; do not guess an undocumented video endpoint.
+ if(host.endsWith("tokyvideo.com")&&(/\\/embed\\//.test(u.pathname)||/\\/video\\//.test(u.pathname)))return {src:u.href,title:"Tokyvideo"};
+ if(u.pathname.includes("/embed/")||host==="player.vimeo.com")return {src:u.href,title:host};
+ return null;
+}
 function openPlatformInside(name,url){
  const frame=$("#platformFrame");if(!frame)return;
- const query=$("#videoQuery").value.trim();
- $("#viewerTitle").textContent=name+" · lecteur intégré";
- frame.src=platformEmbed[name]?platformEmbed[name](query):url;
- $("#viewerNote").textContent="La plateforme est chargée dans le cadre intégré. Si le service bloque l’affichage embarqué, son navigateur interdit cette intégration ; il faudra alors un lecteur/API officiel ou une autorisation du service.";
+ const raw=$("#videoQuery").value.trim();
+ const video=videoEmbedFromInput(raw);
+ if(video){
+  $("#viewerTitle").textContent=video.title+" · lecture intégrée";
+  frame.src=video.src;
+  $("#viewerNote").textContent="Lecture intégrée de la vidéo sélectionnée. La lecture dépend des autorisations et des règles d’intégration de la plateforme.";
+ }else{
+  frame.src="about:blank";
+  $("#viewerTitle").textContent="Lecteur intégré";
+  $("#viewerNote").textContent="Pour lancer un film ici, collez son lien vidéo compatible dans le champ. La recherche automatique de vidéos n’est pas encore connectée : elle nécessite une source de recherche autorisée et une connexion serveur.";
+ }
  $("#videoViewer").scrollIntoView({behavior:"smooth",block:"start"});
 }
-document.querySelectorAll("[data-platform]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[data-platform]").forEach(x=>x.classList.toggle("platform-selected",x===b));openPlatformInside(b.dataset.platform,b.dataset.platformUrl)}));
-$("#videoSearchButton").onclick=()=>openPlatformInside("YouTube","");
+document.querySelectorAll("[data-platform]").forEach(b=>b.addEventListener("click",()=>{
+ document.querySelectorAll("[data-platform]").forEach(x=>x.classList.toggle("platform-selected",x===b));
+ $("#viewerTitle").textContent=b.dataset.platform+" · lien vidéo";
+ $("#viewerNote").textContent="Collez dans le champ le lien d’une vidéo de cette plateforme. L’ouverture de sa page d’accueil ne lance pas un film dans le lecteur.";
+ $("#videoViewer").scrollIntoView({behavior:"smooth",block:"start"});
+}));
+$("#videoSearchButton").onclick=()=>openPlatformInside("","");
 $("#videoCloseButton").onclick=()=>{$("#platformFrame").src="about:blank";$("#viewerTitle").textContent="Lecteur intégré"};
 
 let fifouRecognition=null;
