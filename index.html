@@ -98,6 +98,20 @@ footer{border-color:rgba(255,255,255,.72)}
 .favorite-on{color:#bd7895!important}
 @media(max-width:600px){.folder-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
+
+/* Mosaïque de bibliothèque : dossiers et jaquettes */
+.library-mosaic{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin:14px 0 22px}
+.library-cover{position:relative;overflow:hidden;min-height:184px;border:1px solid rgba(255,255,255,.92);border-radius:19px;padding:0;background:rgba(255,255,255,.4);text-align:left;box-shadow:0 10px 28px rgba(90,125,158,.1);backdrop-filter:blur(18px);transition:transform .22s,box-shadow .22s}
+.library-cover:hover{transform:translateY(-3px);box-shadow:0 16px 38px rgba(90,125,158,.17)}
+.library-cover-art{height:125px;display:flex;align-items:end;padding:12px;color:#fff;font-size:17px;font-weight:750;text-shadow:0 2px 12px rgba(20,40,60,.55);background:radial-gradient(circle at 75% 18%,rgba(255,255,255,.75),transparent 32%),linear-gradient(145deg,#9bbdd5,#d6e5ec 55%,#a9afd1);position:relative}
+.library-cover-art:after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(26,49,71,.48),transparent 78%)}
+.library-cover-art span{position:relative;z-index:1}
+.library-cover-info{padding:10px 12px}.library-cover-info strong{display:block;font-size:13px}.library-cover-info small{color:var(--muted)}
+.folder-card{min-height:120px;text-align:left;border:1px solid rgba(255,255,255,.9);border-radius:19px;padding:15px;background:rgba(255,255,255,.4);backdrop-filter:blur(20px);box-shadow:0 10px 28px rgba(105,139,170,.08);display:flex;flex-direction:column;justify-content:space-between}
+.folder-card .folder-icon{font-size:26px;color:#83a9c8}
+.folder-card small{color:var(--muted)}
+@media(max-width:600px){.library-mosaic{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.library-cover{min-height:160px}.library-cover-art{height:105px}}
+
 </style>
 </head>
 <body><div class="shell">
@@ -156,12 +170,17 @@ function getSaved(){try{return JSON.parse(localStorage.getItem("matv-list")||"[]
 function getFavorites(){try{return JSON.parse(localStorage.getItem("matv-favorites")||"[]")}catch{return []}}
 function getFolders(){try{return JSON.parse(localStorage.getItem("matv-folders")||"[]")}catch{return []}}
 function getFolderItems(){try{return JSON.parse(localStorage.getItem("matv-folder-items")||"{}")}catch{return {}}}
+function libraryCover(title,tag,idx){
+ const palettes=[["#8baec8","#d9e8ed"],["#c9a9a2","#e9d8cb"],["#8998bd","#d7d2ec"],["#b6a17d","#e5d6b7"],["#91b7ac","#d6e8df"],["#b49bbd","#e6d9eb"]];
+ const p=palettes[idx%palettes.length];
+ return '<div class="library-cover"><div class="library-cover-art" style="background:radial-gradient(circle at 76% 18%,rgba(255,255,255,.72),transparent 32%),linear-gradient(145deg,'+p[0]+','+p[1]+')"><span>'+escapeHtml(title)+'</span></div><div class="library-cover-info"><strong>'+escapeHtml(title)+'</strong><small>'+escapeHtml(tag||"Dans votre bibliothèque")+'</small></div></div>';
+}
 function renderLibrary(){
  const saved=getSaved(),favorites=getFavorites(),folders=getFolders(),folderItems=getFolderItems();
- const folderCards=folders.map((name,i)=>'<button class="folder-card" data-open-folder="'+i+'"><span class="folder-icon">▰</span><strong>'+escapeHtml(name)+'</strong><small>'+(folderItems[name]||[]).length+' titre(s)</small></button>').join("");
- const favRows=favorites.map(t=>'<div class="candidate"><div class="miniart"></div><div style="flex:1"><strong>'+escapeHtml(t)+'</strong><small>Favori</small></div><button class="secondary remove-fav" data-title="'+escapeHtml(t)+'">Retirer</button></div>').join("");
- const rows=saved.map((title,i)=>'<div class="candidate"><div class="miniart"></div><div style="flex:1"><strong>'+escapeHtml(title)+'</strong><small>Dans votre bibliothèque</small></div><button class="secondary remove-saved" data-index="'+i+'" style="padding:7px 10px">Retirer</button></div>').join("");
- showModal("Ma bibliothèque",'<p class="empty">Organisez vos films et séries dans des dossiers, et retrouvez vos favoris.</p><div class="library-tools"><input id="newFolderName" placeholder="Nom du nouveau dossier"><button class="primary" id="createFolder">＋ Créer un dossier</button></div><h3>Mes dossiers</h3><div class="folder-grid">'+(folderCards||'<p class="empty">Aucun dossier pour le moment.</p>')+'</div><h3>♥ Mes favoris ('+favorites.length+')</h3>'+(favRows?'<div class="result-list">'+favRows+'</div>':'<p class="empty">Aucun favori pour le moment. Ajoutez-en depuis une fiche de film.</p>')+'<h3>Ma liste à voir ('+saved.length+')</h3>'+(rows?'<div class="result-list">'+rows+'</div>':'<p class="empty">Votre liste est vide. Ajoutez des titres depuis leur fiche.</p>')+(saved.length?'<div class="actions"><button class="secondary" id="clearSaved">Vider la liste à voir</button></div>':""));
+ const folderCards=folders.map((name,i)=>'<button class="folder-card" data-open-folder="'+i+'"><span class="folder-icon">▰</span><strong>'+escapeHtml(name)+'</strong><small>'+(folderItems[name]||[]).length+' film(s) · ouvrir</small></button>').join("");
+ const favCards=favorites.map((t,i)=>'<div class="library-cover-wrap" style="position:relative">'+libraryCover(t,"♥ Favori",i)+'<button class="secondary remove-fav" data-title="'+escapeHtml(t)+'" style="margin-top:6px;width:100%">Retirer des favoris</button></div>').join("");
+ const savedCards=saved.map((t,i)=>'<div class="library-cover-wrap" style="position:relative">'+libraryCover(t,"À regarder",i)+'<button class="secondary remove-saved" data-index="'+i+'" style="margin-top:6px;width:100%">Retirer de la liste</button></div>').join("");
+ showModal("Ma bibliothèque",'<p class="empty">Vos films, vos favoris et vos collections présentés en mosaïque.</p><div class="library-tools"><input id="newFolderName" placeholder="Nom du nouveau dossier"><button class="primary" id="createFolder">＋ Créer un dossier</button></div><h3>Mes dossiers</h3><div class="folder-grid">'+(folderCards||'<p class="empty">Aucun dossier. Créez votre première collection.</p>')+'</div><h3>♥ Mes favoris ('+favorites.length+')</h3>'+(favCards?'<div class="library-mosaic">'+favCards+'</div>':'<p class="empty">Vos films favoris apparaîtront ici sous forme de jaquettes.</p>')+'<h3>Ma liste à voir ('+saved.length+')</h3>'+(savedCards?'<div class="library-mosaic">'+savedCards+'</div>':'<p class="empty">Les films ajoutés à votre liste apparaîtront ici en mosaïque.</p>')+(saved.length?'<div class="actions"><button class="secondary" id="clearSaved">Vider la liste à voir</button></div>':""));
  $("#createFolder").onclick=()=>{const name=$("#newFolderName").value.trim();if(!name)return;const a=getFolders();if(a.some(n=>n.toLowerCase()===name.toLowerCase())){$("#newFolderName").value="";return;}a.push(name);localStorage.setItem("matv-folders",JSON.stringify(a));renderLibrary();};
  document.querySelectorAll(".remove-saved").forEach(b=>b.onclick=()=>{const a=getSaved();a.splice(+b.dataset.index,1);localStorage.setItem("matv-list",JSON.stringify(a));renderLibrary()});
  document.querySelectorAll(".remove-fav").forEach(b=>b.onclick=()=>{const a=getFavorites().filter(t=>t!==b.dataset.title);localStorage.setItem("matv-favorites",JSON.stringify(a));renderLibrary()});
@@ -170,7 +189,8 @@ function renderLibrary(){
 }
 function renderFolder(name){
  const map=getFolderItems(),items=map[name]||[];
- showModal("Dossier · "+escapeHtml(name),'<div class="actions"><button class="secondary" id="backLibrary">← Bibliothèque</button></div>'+(items.length?'<div class="result-list">'+items.map((t,i)=>'<div class="candidate"><div class="miniart"></div><div style="flex:1"><strong>'+escapeHtml(t)+'</strong></div><button class="secondary folder-remove" data-index="'+i+'">Retirer</button></div>').join("")+'</div>':'<p class="empty">Ce dossier est vide. Ouvrez une fiche de film pour y classer un titre.</p>')+'<div class="actions"><button class="secondary" id="deleteFolder">Supprimer ce dossier</button></div>');
+ const cards=items.map((t,i)=>'<div class="library-cover-wrap">'+libraryCover(t,"Dans "+name,i)+'<button class="secondary folder-remove" data-index="'+i+'" style="margin-top:6px;width:100%">Retirer du dossier</button></div>').join("");
+ showModal("Dossier · "+escapeHtml(name),'<div class="actions"><button class="secondary" id="backLibrary">← Bibliothèque</button></div>'+(cards?'<div class="library-mosaic">'+cards+'</div>':'<p class="empty">Ce dossier est vide. Ajoutez-y des films depuis leur fiche.</p>')+'<div class="actions"><button class="secondary" id="deleteFolder">Supprimer ce dossier</button></div>');
  $("#backLibrary").onclick=renderLibrary;
  document.querySelectorAll(".folder-remove").forEach(b=>b.onclick=()=>{const m=getFolderItems();m[name].splice(+b.dataset.index,1);localStorage.setItem("matv-folder-items",JSON.stringify(m));renderFolder(name)});
  $("#deleteFolder").onclick=()=>{localStorage.setItem("matv-folders",JSON.stringify(getFolders().filter(n=>n!==name)));const m=getFolderItems();delete m[name];localStorage.setItem("matv-folder-items",JSON.stringify(m));renderLibrary()};
