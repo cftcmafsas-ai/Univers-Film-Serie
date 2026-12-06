@@ -374,12 +374,12 @@ const demo=[
 const $=s=>document.querySelector(s);
 let activeTitles=demo;
 function getCatalogCache(){try{return JSON.parse(localStorage.getItem("matv-catalog-cache")||"{}")}catch{return {}}}
-function drawTitles(items=demo){
+function drawTitles(items=[]){
  activeTitles=items;
  const cache=getCatalogCache();
  items.forEach(x=>{if(x&&x.title)cache[x.title]={title:x.title,kind:x.kind||"Film",year:x.year||"",desc:x.desc||"",image:x.image||"",url:x.url||""}});
  try{localStorage.setItem("matv-catalog-cache",JSON.stringify(cache))}catch(e){}
- $("#titles").innerHTML=items.map((x,i)=>'<button class="poster" data-title="'+i+'"><div class="art">'+(x.image?'<img src="'+escapeHtml(x.image)+'" alt="" loading="lazy">':'<span>'+escapeHtml(x.title)+'</span>')+'</div><div class="meta"><strong>'+escapeHtml(x.title)+'</strong><small>'+escapeHtml(x.kind||"Film")+(x.year?" · "+escapeHtml(x.year):"")+'</small></div></button>').join("");
+ $("#titles").innerHTML=items.length?items.map((x,i)=>'<button class="poster" data-title="'+i+'"><div class="art">'+(x.image?'<img src="'+escapeHtml(x.image)+'" alt="" loading="lazy">' : '<span>'+escapeHtml(x.title)+'</span>')+'</div><div class="meta"><strong>'+escapeHtml(x.title)+'</strong><small>'+escapeHtml(x.kind||"Film")+(x.year?" · "+escapeHtml(x.year):"") +'</small></div></button>').join(""):'<p class="empty">Aucun film affiché automatiquement. Décrivez un film à FIFOU ou lancez une recherche pour afficher des résultats vérifiés.</p>';
 }
 function closeModalPage(){
  $("#modalRoot").innerHTML="";
@@ -395,10 +395,18 @@ function showModal(title,body){
  $("#closeModal").focus();
 }
 async function searchFilmCatalog(q){
- const endpoint="https://fr.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch="+encodeURIComponent(q+" film cinéma")+"&gsrnamespace=0&gsrlimit=18&prop=extracts|pageimages|info&exintro=1&explaintext=1&exsentences=3&piprop=thumbnail&pithumbsize=500&inprop=url&format=json&origin=*";
+ const endpoint="https://fr.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch="+encodeURIComponent(q+" film cinéma")+"&gsrnamespace=0&gsrlimit=30&prop=extracts|pageimages|info|categories&cllimit=30&exintro=1&explaintext=1&exsentences=3&piprop=thumbnail&pithumbsize=500&inprop=url&format=json&origin=*";
  const response=await fetch(endpoint);if(!response.ok)throw new Error("Recherche indisponible");
  const data=await response.json(),pages=Object.values(data.query?.pages||{}).sort((a,b)=>(a.index||0)-(b.index||0));
- return pages.filter(p=>p.title&&p.extract).map(p=>({title:p.title,kind:"Film / cinéma",year:(p.extract.match(/\b(?:19|20)\d{2}\b/)||[])[0]||"",desc:p.extract,image:p.thumbnail?.source||"",url:p.fullurl||"",colors:["#9bbdd5","#d6e5ec"]}));
+ const adultBlock=/(film pornographique|cin[eé]ma pornographique|pornograph|porno|hard.?core|adult entertainment|film pour adultes|contenu adulte|hentai|sexuellement explicite|erotique|érotique)/i;
+ const filmCategory=/(film|cin[eé]ma|t[eé]l[eé]film|long.?m[eé]trage|court.?m[eé]trage|s[eé]rie t[eé]l[eé]vis[eé]e|animation)/i;
+ return pages.filter(p=>{
+  if(!p.title||!p.extract)return false;
+  const categories=(p.categories||[]).map(c=>c.title||"").join(" ");
+  const searchable=p.title+" "+p.extract+" "+categories;
+  if(adultBlock.test(searchable))return false;
+  return filmCategory.test(categories)||/\b(film|cin[eé]ma|s[eé]rie|dessin anim[eé])\b/i.test(p.title);
+ }).map(p=>({title:p.title,kind:"Film / cinéma",year:(p.extract.match(/\b(?:19|20)\d{2}\b/)||[])[0]||"",desc:p.extract,image:p.thumbnail?.source||"",url:p.fullurl||"",colors:["#9bbdd5","#d6e5ec"]}));
 }
 async function runStory(){
  const q=$("#story").value.trim();if(!q){$("#story").focus();return;}
@@ -406,8 +414,7 @@ async function runStory(){
  try{const hits=await searchFilmCatalog(q);if(hits.length){drawTitles(hits);$("#chatResults").innerHTML='<div class="bubble">Résultats trouvés. Sélectionnez une jaquette pour ouvrir sa fiche.</div><div class="result-list">'+hits.slice(0,12).map((x,i)=>'<button class="candidate" data-title="'+i+'" style="width:100%;text-align:left"><span class="miniart">'+(x.image?'<img src="'+escapeHtml(x.image)+'" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:10px">':"")+'</span><span><strong>'+escapeHtml(x.title)+'</strong><small>'+escapeHtml(x.kind)+(x.year?" · "+escapeHtml(x.year):"")+'</small><span>'+escapeHtml(x.desc.slice(0,220))+'</span></span></button>').join("")+'</div>';}else{$("#chatResults").innerHTML+='<p class="empty">Aucun résultat trouvé. Essayez le titre original, un nom d’acteur ou quelques mots plus précis.</p>';}}
  catch(error){$("#chatResults").innerHTML+='<p class="empty">La recherche du catalogue public est momentanément indisponible. Vérifiez la connexion puis réessayez.</p>';}
 }
-drawTitles();
-searchFilmCatalog("films populaires cinéma").then(items=>{if(items.length)drawTitles(items)}).catch(()=>{});
+drawTitles([]);
 
 const platformEmbed={
  "YouTube":q=>"https://www.youtube.com/embed?listType=search&list="+encodeURIComponent(q||"films bandes annonces"),
