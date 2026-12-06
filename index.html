@@ -317,6 +317,36 @@ body:not(.modal-open) .shell>header{position:static!important;top:auto!important
 #app .poster .meta{width:100%!important;padding:10px!important;background:transparent!important}
 @media(max-width:650px){#modalRoot .dialog{padding:14px!important}#modalRoot .dialog .folder-grid,#modalRoot .dialog .library-mosaic{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}#app .poster-row{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 
+
+/* MON-APPLI-TV — TRANSPARENCE TOTALE DES SURFACES */
+:root{--surface-alpha:0!important}
+html,body,.shell,#app,main,section,footer{background-color:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+#app .hero,#app .tile,#app .poster,#app .fifou-intro,#app .chat,
+#app .candidate,#app .folder-card,#app .library-cover,#app .private-space,
+#app .video-platform,#app .meta,#app .library-cover-info,#app .bubble,
+#app .prompt,#app input,#app select,#app textarea,#app .viewer-frame,
+#app .viewer-search,#app .section-head,#app .library-tools,
+#modalRoot .overlay,#modalRoot .dialog,#modalRoot .dialog *,
+#modalRoot .dialog *:before,#modalRoot .dialog *:after{
+ background:transparent!important;background-color:transparent!important;
+ background-image:none!important;backdrop-filter:none!important;
+ -webkit-backdrop-filter:none!important
+}
+#app .hero:before,#app .hero:after,#app .tile:before,#app .tile:after,
+#app .poster:before,#app .poster:after,#app .chat:before,#app .chat:after{
+ background:transparent!important;box-shadow:none!important
+}
+#app .hero,#app .tile,#app .poster,#app .fifou-intro,#app .chat,
+#app .candidate,#app .folder-card,#app .library-cover,#app .private-space,
+#app .video-platform,#app .viewer-frame,#app input,#app select,#app textarea,
+#app .prompt,#app .bubble,#app .secondary{
+ box-shadow:none!important
+}
+#app .hero,#app .tile,#app .poster,#app .fifou-intro,#app .chat,
+#app .candidate,#app .folder-card,#app .library-cover,#app .private-space,
+#app .video-platform,#app .viewer-frame{border-color:rgba(255,255,255,.42)!important}
+#app .art img,#app .library-cover-art img,#app iframe,#app video{background:transparent!important}
+
 </style>
 </head>
 <body><div class="shell">
