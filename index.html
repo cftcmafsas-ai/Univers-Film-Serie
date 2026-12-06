@@ -85,6 +85,19 @@ footer{border-color:rgba(255,255,255,.72)}
  @keyframes pearlPulse{0%,100%{box-shadow:inset 0 0 12px #fff,0 0 18px rgba(184,215,233,.55)}50%{box-shadow:inset 0 0 17px #fff,0 0 28px rgba(184,215,233,.8)}}
 }
 
+
+/* Bibliothèque : mosaïque de dossiers et favoris */
+.folder-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0}
+.folder-card{min-height:112px;text-align:left;border:1px solid rgba(255,255,255,.9);border-radius:19px;padding:14px;background:rgba(255,255,255,.42);backdrop-filter:blur(20px);box-shadow:0 10px 28px rgba(105,139,170,.08);display:flex;flex-direction:column;justify-content:space-between}
+.folder-card:hover{background:rgba(255,255,255,.64);transform:translateY(-2px)}
+.folder-card .folder-icon{font-size:25px;color:#83a9c8}
+.folder-card small{color:var(--muted)}
+.library-tools{display:flex;gap:9px;flex-wrap:wrap;margin:12px 0}
+.library-tools input,.folder-select{min-width:0;border:1px solid rgba(255,255,255,.9);border-radius:13px;padding:10px 12px;background:rgba(255,255,255,.58);color:var(--ink)}
+.library-item-actions{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.favorite-on{color:#bd7895!important}
+@media(max-width:600px){.folder-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 </style>
 </head>
 <body><div class="shell">
@@ -133,19 +146,34 @@ $("#findStory").onclick=runStory;$("#story").addEventListener("keydown",e=>{if((
 $("#startSearch").onclick=()=>{$("#story").focus();$("#fifou").scrollIntoView({behavior:"smooth"})};
 $("#explore").onclick=()=>$("#discover").scrollIntoView({behavior:"smooth"});
 $("#allTitles").onclick=()=>showModal("Sélection de démonstration",'<p>La sélection actuelle sert à tester l’interface. Le catalogue et les disponibilités réelles seront ajoutés via des sources autorisées.</p>'+demo.map(x=>'<p><strong>'+x.title+'</strong> — '+x.kind+', '+x.year+'</p>').join(""));
-document.addEventListener("click",e=>{const p=e.target.closest("[data-title]");if(p){const x=demo[+p.dataset.title];showModal(x.title,'<p>'+x.desc+'</p><p><strong>'+x.kind+' · '+x.year+'</strong></p><p class="empty">Les options de visionnage et les bandes-annonces seront affichées après connexion aux sources de catalogue et de disponibilité.</p><button class="primary" id="saveTitle">♡ Ajouter à ma liste</button>');$("#saveTitle").onclick=()=>{let a=JSON.parse(localStorage.getItem("matv-list")||"[]");if(!a.includes(x.title))a.push(x.title);localStorage.setItem("matv-list",JSON.stringify(a));$("#saveTitle").textContent="✓ Ajouté à ma liste";};}
+document.addEventListener("click",e=>{const p=e.target.closest("[data-title]");if(p){const x=demo[+p.dataset.title];const fav=getFavorites().includes(x.title);const folders=getFolders();showModal(x.title,'<p>'+x.desc+'</p><p><strong>'+x.kind+' · '+x.year+'</strong></p><p class="empty">Les options de visionnage et les bandes-annonces seront affichées après connexion aux sources de catalogue et de disponibilité.</p><div class="actions"><button class="primary" id="saveTitle">＋ Ajouter à ma bibliothèque</button><button class="secondary" id="toggleFavorite">'+(fav?"♥ Retirer des favoris":"♡ Ajouter aux favoris")+'</button></div><div class="library-tools"><select class="folder-select" id="targetFolder"><option value="">Choisir un dossier…</option>'+folders.map(n=>'<option value="'+escapeHtml(n)+'">'+escapeHtml(n)+'</option>').join("")+'</select><button class="secondary" id="putInFolder">Classer</button></div><p id="titleFeedback" class="empty" aria-live="polite"></p>');$("#saveTitle").onclick=()=>{let a=getSaved();if(!a.includes(x.title))a.push(x.title);localStorage.setItem("matv-list",JSON.stringify(a));$("#titleFeedback").textContent="✓ Ajouté à votre bibliothèque.";};$("#toggleFavorite").onclick=()=>{let a=getFavorites();a=a.includes(x.title)?a.filter(t=>t!==x.title):[...a,x.title];localStorage.setItem("matv-favorites",JSON.stringify(a));$("#toggleFavorite").textContent=a.includes(x.title)?"♥ Retirer des favoris":"♡ Ajouter aux favoris";$("#toggleFavorite").classList.toggle("favorite-on",a.includes(x.title));$("#titleFeedback").textContent=a.includes(x.title)?"✓ Ajouté aux favoris.":"Retiré des favoris.";};$("#putInFolder").onclick=()=>{const name=$("#targetFolder").value;if(!name){$("#titleFeedback").textContent="Choisissez d’abord un dossier.";return;}let map=getFolderItems();map[name]=map[name]||[];if(!map[name].includes(x.title))map[name].push(x.title);localStorage.setItem("matv-folder-items",JSON.stringify(map));$("#titleFeedback").textContent="✓ Classé dans « "+name+" ».";};}
 const action=e.target.closest("[data-action]");if(action){const a=action.dataset.action;if(a==="memory")$("#startSearch").click();else if(a==="discover")$("#discover").scrollIntoView({behavior:"smooth"});else if(a==="library"){renderLibrary();}else if(a==="services"){renderPlatforms();}}});
 document.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-page]").forEach(x=>x.classList.toggle("active",x===b));if(b.dataset.page==="library")renderLibrary();else if(b.dataset.page==="services")renderPlatforms();else $("#discover").scrollIntoView({behavior:"smooth"});});
 $("#profile").onclick=()=>showModal("Compte Mon Appli TV","<p>La création de comptes personnels avec mot de passe sera activée après le branchement du service d’authentification sécurisé. Pour le moment, les listes et préférences de cette maquette restent enregistrées uniquement sur cet appareil.</p>");
 $("#globalSearch").addEventListener("keydown",e=>{if(e.key==="Enter"){const q=e.target.value.trim();if(q){$("#story").value=q;$("#startSearch").click();runStory();}}});
 
 function getSaved(){try{return JSON.parse(localStorage.getItem("matv-list")||"[]")}catch{return []}}
+function getFavorites(){try{return JSON.parse(localStorage.getItem("matv-favorites")||"[]")}catch{return []}}
+function getFolders(){try{return JSON.parse(localStorage.getItem("matv-folders")||"[]")}catch{return []}}
+function getFolderItems(){try{return JSON.parse(localStorage.getItem("matv-folder-items")||"{}")}catch{return {}}}
 function renderLibrary(){
- const saved=getSaved();
- const rows=saved.map((title,i)=>'<div class="candidate"><div class="miniart"></div><div style="flex:1"><strong>'+escapeHtml(title)+'</strong><small>Dans votre liste personnelle</small></div><button class="secondary remove-saved" data-index="'+i+'" style="padding:7px 10px">Retirer</button></div>').join("");
- showModal("Ma bibliothèque",'<p class="empty">Vos films et séries enregistrés sur cet appareil.</p>'+(rows?'<div class="result-list">'+rows+'</div>':'<div class="empty">Votre bibliothèque est vide. Ouvrez un titre dans la sélection et choisissez « Ajouter à ma liste ».</div>')+(saved.length?'<div class="actions"><button class="secondary" id="clearSaved">Vider ma bibliothèque</button></div>':""));
+ const saved=getSaved(),favorites=getFavorites(),folders=getFolders(),folderItems=getFolderItems();
+ const folderCards=folders.map((name,i)=>'<button class="folder-card" data-open-folder="'+i+'"><span class="folder-icon">▰</span><strong>'+escapeHtml(name)+'</strong><small>'+(folderItems[name]||[]).length+' titre(s)</small></button>').join("");
+ const favRows=favorites.map(t=>'<div class="candidate"><div class="miniart"></div><div style="flex:1"><strong>'+escapeHtml(t)+'</strong><small>Favori</small></div><button class="secondary remove-fav" data-title="'+escapeHtml(t)+'">Retirer</button></div>').join("");
+ const rows=saved.map((title,i)=>'<div class="candidate"><div class="miniart"></div><div style="flex:1"><strong>'+escapeHtml(title)+'</strong><small>Dans votre bibliothèque</small></div><button class="secondary remove-saved" data-index="'+i+'" style="padding:7px 10px">Retirer</button></div>').join("");
+ showModal("Ma bibliothèque",'<p class="empty">Organisez vos films et séries dans des dossiers, et retrouvez vos favoris.</p><div class="library-tools"><input id="newFolderName" placeholder="Nom du nouveau dossier"><button class="primary" id="createFolder">＋ Créer un dossier</button></div><h3>Mes dossiers</h3><div class="folder-grid">'+(folderCards||'<p class="empty">Aucun dossier pour le moment.</p>')+'</div><h3>♥ Mes favoris ('+favorites.length+')</h3>'+(favRows?'<div class="result-list">'+favRows+'</div>':'<p class="empty">Aucun favori pour le moment. Ajoutez-en depuis une fiche de film.</p>')+'<h3>Ma liste à voir ('+saved.length+')</h3>'+(rows?'<div class="result-list">'+rows+'</div>':'<p class="empty">Votre liste est vide. Ajoutez des titres depuis leur fiche.</p>')+(saved.length?'<div class="actions"><button class="secondary" id="clearSaved">Vider la liste à voir</button></div>':""));
+ $("#createFolder").onclick=()=>{const name=$("#newFolderName").value.trim();if(!name)return;const a=getFolders();if(a.some(n=>n.toLowerCase()===name.toLowerCase())){$("#newFolderName").value="";return;}a.push(name);localStorage.setItem("matv-folders",JSON.stringify(a));renderLibrary();};
  document.querySelectorAll(".remove-saved").forEach(b=>b.onclick=()=>{const a=getSaved();a.splice(+b.dataset.index,1);localStorage.setItem("matv-list",JSON.stringify(a));renderLibrary()});
+ document.querySelectorAll(".remove-fav").forEach(b=>b.onclick=()=>{const a=getFavorites().filter(t=>t!==b.dataset.title);localStorage.setItem("matv-favorites",JSON.stringify(a));renderLibrary()});
+ document.querySelectorAll("[data-open-folder]").forEach(b=>b.onclick=()=>renderFolder(folders[+b.dataset.openFolder]));
  const clear=$("#clearSaved");if(clear)clear.onclick=()=>{localStorage.removeItem("matv-list");renderLibrary()};
+}
+function renderFolder(name){
+ const map=getFolderItems(),items=map[name]||[];
+ showModal("Dossier · "+escapeHtml(name),'<div class="actions"><button class="secondary" id="backLibrary">← Bibliothèque</button></div>'+(items.length?'<div class="result-list">'+items.map((t,i)=>'<div class="candidate"><div class="miniart"></div><div style="flex:1"><strong>'+escapeHtml(t)+'</strong></div><button class="secondary folder-remove" data-index="'+i+'">Retirer</button></div>').join("")+'</div>':'<p class="empty">Ce dossier est vide. Ouvrez une fiche de film pour y classer un titre.</p>')+'<div class="actions"><button class="secondary" id="deleteFolder">Supprimer ce dossier</button></div>');
+ $("#backLibrary").onclick=renderLibrary;
+ document.querySelectorAll(".folder-remove").forEach(b=>b.onclick=()=>{const m=getFolderItems();m[name].splice(+b.dataset.index,1);localStorage.setItem("matv-folder-items",JSON.stringify(m));renderFolder(name)});
+ $("#deleteFolder").onclick=()=>{localStorage.setItem("matv-folders",JSON.stringify(getFolders().filter(n=>n!==name)));const m=getFolderItems();delete m[name];localStorage.setItem("matv-folder-items",JSON.stringify(m));renderLibrary()};
 }
 function escapeHtml(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
 const platformOptions=["Netflix","Prime Video","Apple TV+","Disney+","Max","Canal+","Paramount+","Arte","Molotov","YouTube"];
