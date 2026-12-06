@@ -194,7 +194,7 @@ header,.search input,.prompt,.library-tools input,.folder-select,.secondary,.bub
 .video-platform{display:flex;flex-direction:column;justify-content:center;gap:8px;min-height:110px;padding:17px;border:1px solid rgba(255,255,255,.62);border-radius:20px;text-decoration:none;color:var(--ink);background:transparent!important}
 .video-platform strong{font-size:16px}.video-platform small{color:var(--muted)}
 @media(max-width:700px){.video-platforms{grid-template-columns:repeat(2,minmax(0,1fr))}}
-</style>
+\n#app{filter:brightness(var(--tv-brightness,1)) contrast(var(--tv-contrast,1)) saturate(var(--tv-saturation,1))}\n</style>
 </head>
 <body><div class="shell">
 <header>
@@ -216,10 +216,18 @@ header,.search input,.prompt,.library-tools input,.folder-select,.secondary,.bub
 <section id="video" aria-label="Vidéo et découverte">
 <div class="section-head"><div><h2>Vidéo & Découverte</h2><p>Retrouvez vos plateformes vidéo et ouvrez-les directement.</p></div></div>
 <div class="video-platforms">
-<a class="video-platform" href="https://www.tokyvideo.com/" target="_blank" rel="noopener noreferrer"><strong>▶ Tokyvideo</strong><small>Accéder à la plateforme vidéo</small></a>
+<a class="video-platform" href="https://www.tokyvideo.com/" target="_blank" rel="noopener noreferrer"><strong>▶ Tokyvideo</strong><small>Vidéos et découvertes</small></a>
+<a class="video-platform" href="https://www.dailymotion.com/" target="_blank" rel="noopener noreferrer"><strong>▶ Dailymotion</strong><small>Vidéos, actualités et créations</small></a>
+<a class="video-platform" href="https://www.rakuten.tv/fr" target="_blank" rel="noopener noreferrer"><strong>▶ Rakuten TV</strong><small>Films, séries et chaînes</small></a>
+<a class="video-platform" href="https://pluto.tv/fr/live-tv" target="_blank" rel="noopener noreferrer"><strong>◉ Pluto TV</strong><small>Chaînes et programmes gratuits</small></a>
 <a class="video-platform" href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer"><strong>▶ YouTube</strong><small>Vidéos, chaînes et découvertes</small></a>
 <a class="video-platform" href="https://www.arte.tv/fr/" target="_blank" rel="noopener noreferrer"><strong>✦ ARTE</strong><small>Films et documentaires</small></a>
 <a class="video-platform" href="https://www.france.tv/" target="_blank" rel="noopener noreferrer"><strong>◉ france.tv</strong><small>Programmes et replay</small></a>
+<a class="video-platform" href="https://vimeo.com/" target="_blank" rel="noopener noreferrer"><strong>▶ Vimeo</strong><small>Films et créations vidéo</small></a>
+<a class="video-platform" href="https://www.twitch.tv/" target="_blank" rel="noopener noreferrer"><strong>◉ Twitch</strong><small>Directs et communautés</small></a>
+<a class="video-platform" href="https://www.tf1.fr/" target="_blank" rel="noopener noreferrer"><strong>TF1+</strong><small>Programmes et replay</small></a>
+<a class="video-platform" href="https://www.m6.fr/" target="_blank" rel="noopener noreferrer"><strong>M6+</strong><small>Programmes et replay</small></a>
+<a class="video-platform" href="https://www.ina.fr/" target="_blank" rel="noopener noreferrer"><strong>INA</strong><small>Archives audiovisuelles</small></a>
 </div></section>
 <section class="fifou" id="fifou">
 <div class="fifou-intro"><div class="fifou-mark"><span class="orb" style="width:30px;height:30px"></span> FIFOU</div><h2>FIFOU est là pour vous…</h2><p>Aidez-la à retrouver votre film : racontez-lui votre souvenir, sans avoir besoin d’écrire le titre.</p><textarea id="story" class="prompt" placeholder="Décrivez votre film ou votre souvenir ici…"></textarea><div class="actions"><button class="primary" id="voiceSearch" type="button">🎙 Parler à FIFOU</button><button class="secondary" id="findStory">✦ Rechercher</button></div><p id="voiceStatus" class="empty" aria-live="polite">Vous pouvez écrire ou utiliser le micro si votre appareil le permet.</p></div>
@@ -308,7 +316,7 @@ function renderFolder(name){
  $("#deleteFolder").onclick=()=>{localStorage.setItem("matv-folders",JSON.stringify(getFolders().filter(n=>n!==name)));const m=getFolderItems();delete m[name];localStorage.setItem("matv-folder-items",JSON.stringify(m));renderLibrary()};
 }
 function escapeHtml(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
-const platformOptions=["Netflix","Prime Video","Apple TV+","Disney+","Max","Canal+","Paramount+","Arte","Molotov","YouTube","Tokyvideo"];
+const platformOptions=["Netflix","Prime Video","Apple TV+","Disney+","Max","Canal+","Paramount+","Arte","Molotov","YouTube","Tokyvideo","Dailymotion","Rakuten TV","Pluto TV","Vimeo","Twitch","TF1+","M6+","france.tv","INA","Crunchyroll"];
 function renderPlatforms(){
  let selected=[];try{selected=JSON.parse(localStorage.getItem("matv-platforms")||"[]")}catch{}
  showModal("Mes plateformes",'<p class="empty">Cochez les services auxquels vous êtes abonné(e). FIFOU pourra ensuite prioriser les titres inclus dans vos abonnements. Cette sélection ne connecte pas encore les comptes des plateformes.</p><div class="result-list">'+platformOptions.map(p=>'<label class="candidate" style="align-items:center"><input type="checkbox" class="platform-check" value="'+p+'" '+(selected.includes(p)?"checked":"")+' style="width:18px;height:18px"><strong>'+p+'</strong></label>').join("")+'</div><div class="actions"><button class="primary" id="savePlatforms">Enregistrer mes plateformes</button></div><p id="platformSaved" class="empty" aria-live="polite"></p>');
@@ -317,35 +325,50 @@ function renderPlatforms(){
 
 function openPreferences(){
  const saved=localStorage.getItem("matv-electric")||"pinkpurple";
- const alpha=Number(localStorage.getItem("matv-transparency")||"4");
- showModal("Paramètres · Mes préférences",'<p>Personnalisez votre écran et votre expérience sur téléviseur.</p><h3>Contours lumineux</h3><div class="result-list"><label class="candidate"><input type="radio" name="electric" value="pinkpurple" '+(saved==="pinkpurple"?"checked":"")+'> Rose et violet électrique</label><label class="candidate"><input type="radio" name="electric" value="pink" '+(saved==="pink"?"checked":"")+'> Rose électrique</label><label class="candidate"><input type="radio" name="electric" value="purple" '+(saved==="purple"?"checked":"")+'> Violet électrique</label></div><h3>Transparence des cadres</h3><input id="transparencyRange" type="range" min="0" max="18" value="'+alpha+'" style="width:100%"><p id="transparencyValue" class="empty">'+alpha+' % d’opacité — 0 % = cadres totalement transparents.</p><h3>Votre fond d’écran</h3><p class="empty">Choisissez une photo depuis votre appareil. Elle sera mémorisée sur cet appareil.</p><input id="wallpaperFile" type="file" accept="image/*"><div class="actions"><button class="secondary" id="removeWallpaper">Retirer la photo</button></div><div class="remote-hint">Télécommande : utilisez les flèches pour déplacer le focus, OK pour sélectionner et Retour / Échap pour fermer une fenêtre.</div><div class="actions"><button class="primary" id="savePreferences">Enregistrer mes préférences</button></div>');
- $("#transparencyRange").oninput=()=>$("#transparencyValue").textContent=$("#transparencyRange").value+' % d’opacité — 0 % = cadres totalement transparents.';
+ const alpha=Number(localStorage.getItem("matv-transparency")||"0");
+ const brightness=Number(localStorage.getItem("matv-tv-brightness")||"100");
+ const contrast=Number(localStorage.getItem("matv-tv-contrast")||"100");
+ const saturation=Number(localStorage.getItem("matv-tv-saturation")||"100");
+ const volume=Number(localStorage.getItem("matv-tv-volume")||"80");
+ const quality=localStorage.getItem("matv-tv-quality")||"auto";
+ const subtitles=localStorage.getItem("matv-tv-subtitles")||"fr";
+ showModal("Réglages TV · Image et son",`
+ <p>Réglez l’affichage de l’application et vos préférences pour la lecture vidéo.</p>
+ <h3>Image</h3>
+ <label class="candidate">Luminosité <strong id="brightnessValue">${brightness} %</strong><input id="brightnessRange" type="range" min="60" max="140" value="${brightness}" style="width:100%"></label>
+ <label class="candidate">Contraste <strong id="contrastValue">${contrast} %</strong><input id="contrastRange" type="range" min="60" max="150" value="${contrast}" style="width:100%"></label>
+ <label class="candidate">Couleurs <strong id="saturationValue">${saturation} %</strong><input id="saturationRange" type="range" min="0" max="160" value="${saturation}" style="width:100%"></label>
+ <h3>Son</h3>
+ <label class="candidate">Volume préféré <strong id="volumeValue">${volume} %</strong><input id="volumeRange" type="range" min="0" max="100" value="${volume}" style="width:100%"></label>
+ <p class="empty">Le volume sera appliqué aux lecteurs audio/vidéo intégrés lorsqu’ils seront présents. Une page web ne peut pas modifier directement le volume matériel du téléviseur.</p>
+ <h3>Qualité de lecture</h3>
+ <select id="qualitySelect" class="folder-select" style="width:100%">
+ <option value="auto" ${quality==="auto"?"selected":""}>Automatique · recommandé</option><option value="sd" ${quality==="sd"?"selected":""}>Économie de données · SD</option><option value="hd" ${quality==="hd"?"selected":""}>Haute définition · HD</option><option value="uhd" ${quality==="uhd"?"selected":""}>Très haute définition · 4K / UHD</option>
+ </select>
+ <label class="candidate">Sous-titres préférés
+ <select id="subtitlesSelect" class="folder-select" style="width:100%"><option value="fr" ${subtitles==="fr"?"selected":""}>Français</option><option value="off" ${subtitles==="off"?"selected":""}>Désactivés par défaut</option><option value="original" ${subtitles==="original"?"selected":""}>Langue originale</option></select></label>
+ <h3>Contours lumineux</h3><div class="result-list"><label class="candidate"><input type="radio" name="electric" value="pinkpurple" ${saved==="pinkpurple"?"checked":""}> Rose et violet électrique</label><label class="candidate"><input type="radio" name="electric" value="pink" ${saved==="pink"?"checked":""}> Rose électrique</label><label class="candidate"><input type="radio" name="electric" value="purple" ${saved==="purple"?"checked":""}> Violet électrique</label></div>
+ <h3>Transparence des cadres</h3><input id="transparencyRange" type="range" min="0" max="18" value="${alpha}" style="width:100%"><p id="transparencyValue" class="empty">${alpha} % d’opacité — 0 % = cadres totalement transparents.</p>
+ <h3>Votre fond d’écran</h3><p class="empty">Choisissez une photo depuis votre appareil. Elle sera mémorisée sur cet appareil.</p><input id="wallpaperFile" type="file" accept="image/*"><div class="actions"><button class="secondary" id="removeWallpaper">Retirer la photo</button></div>
+ <div class="remote-hint">Télécommande : flèches pour naviguer, OK pour sélectionner et Retour / Échap pour fermer.</div><div class="actions"><button class="primary" id="savePreferences">Enregistrer mes réglages</button></div>`);
+ const bindRange=(id,out,suffix="%")=>{$("#"+id).oninput=()=>$("#"+out).textContent=$("#"+id).value+suffix};
+ bindRange("brightnessRange","brightnessValue");bindRange("contrastRange","contrastValue");bindRange("saturationRange","saturationValue");bindRange("volumeRange","volumeValue");
+ $("#transparencyRange").oninput=()=>$("#transparencyValue").textContent=$("#transparencyRange").value+" % d’opacité — 0 % = cadres totalement transparents.";
  $("#wallpaperFile").onchange=e=>{
   const file=e.target.files&&e.target.files[0];if(!file)return;
   if(!file.type.startsWith("image/")){alert("Choisissez une image.");return;}
-  const reader=new FileReader();reader.onload=()=>{
-   const img=new Image();img.onload=()=>{
-    const canvas=document.createElement("canvas");const scale=Math.min(1,1920/Math.max(img.width,img.height));canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);
-    canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);
-    try{localStorage.setItem("matv-wallpaper",canvas.toDataURL("image/jpeg",.78));applyWallpaper();}catch(err){alert("Cette photo est trop volumineuse pour être enregistrée sur cet appareil. Choisissez une image plus légère.");}
-   };img.src=reader.result;
-  };reader.readAsDataURL(file);
+  const reader=new FileReader();reader.onload=()=>{const img=new Image();img.onload=()=>{
+   const canvas=document.createElement("canvas");const scale=Math.min(1,1920/Math.max(img.width,img.height));canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);
+   try{localStorage.setItem("matv-wallpaper",canvas.toDataURL("image/jpeg",.78));applyWallpaper()}catch(err){alert("Cette photo est trop volumineuse pour être enregistrée sur cet appareil. Choisissez une image plus légère.");}
+  };img.src=reader.result};reader.readAsDataURL(file);
  };
  $("#removeWallpaper").onclick=()=>{localStorage.removeItem("matv-wallpaper");applyWallpaper()};
  $("#savePreferences").onclick=()=>{
   const accent=document.querySelector('input[name="electric"]:checked').value;
-  const opacity=$("#transparencyRange").value;
-  localStorage.setItem("matv-electric",accent);localStorage.setItem("matv-transparency",opacity);
+  const values={ "matv-electric":accent,"matv-transparency":$("#transparencyRange").value,"matv-tv-brightness":$("#brightnessRange").value,"matv-tv-contrast":$("#contrastRange").value,"matv-tv-saturation":$("#saturationRange").value,"matv-tv-volume":$("#volumeRange").value,"matv-tv-quality":$("#qualitySelect").value,"matv-tv-subtitles":$("#subtitlesSelect").value};
+  Object.entries(values).forEach(([k,v])=>localStorage.setItem(k,v));
   applyPreferences();$("#modalRoot").innerHTML="";
  };
-}
-function applyPreferences(){
- const accent=localStorage.getItem("matv-electric")||"pinkpurple";
- const alpha=(Number(localStorage.getItem("matv-transparency")||"4")/100).toFixed(2);
- document.documentElement.style.setProperty("--surface-alpha",alpha);\n document.documentElement.style.setProperty("--surface-alpha",alpha);
- if(accent==="pink"){document.documentElement.style.setProperty("--electric-a","#ff62c6");document.documentElement.style.setProperty("--electric-b","#ff62c6")}
- else if(accent==="purple"){document.documentElement.style.setProperty("--electric-a","#9b70ff");document.documentElement.style.setProperty("--electric-b","#9b70ff")}
- else{document.documentElement.style.setProperty("--electric-a","#ff62c6");document.documentElement.style.setProperty("--electric-b","#9b70ff")}
 }
 
 function applyWallpaper(){
