@@ -395,18 +395,35 @@ function showModal(title,body){
  $("#closeModal").focus();
 }
 async function searchFilmCatalog(q){
- const endpoint="https://fr.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch="+encodeURIComponent(q+" film cinéma")+"&gsrnamespace=0&gsrlimit=30&prop=extracts|pageimages|info|categories&cllimit=30&exintro=1&explaintext=1&exsentences=3&piprop=thumbnail&pithumbsize=500&inprop=url&format=json&origin=*";
- const response=await fetch(endpoint);if(!response.ok)throw new Error("Recherche indisponible");
- const data=await response.json(),pages=Object.values(data.query?.pages||{}).sort((a,b)=>(a.index||0)-(b.index||0));
+ const clean=q.trim();
+ const queries=[clean,clean+" film",clean+" movie"];
+ const requests=await Promise.all(queries.map(async term=>{
+  const endpoint="https://fr.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch="+encodeURIComponent(term)+"&gsrnamespace=0&gsrlimit=30&prop=extracts|pageimages|info|categories&cllimit=50&exintro=1&explaintext=1&exsentences=4&piprop=thumbnail&pithumbsize=500&inprop=url&format=json&origin=*";
+  const response=await fetch(endpoint);
+  if(!response.ok)throw new Error("Recherche indisponible");
+  const data=await response.json();
+  return Object.values(data.query?.pages||{});
+ }));
+ const unique=new Map();
+ requests.flat().forEach(p=>{if(p.title&&!unique.has(p.pageid))unique.set(p.pageid,p)});
  const adultBlock=/(film pornographique|cin[eé]ma pornographique|pornograph|porno|hard.?core|adult entertainment|film pour adultes|contenu adulte|hentai|sexuellement explicite|erotique|érotique)/i;
- const filmCategory=/(film|cin[eé]ma|t[eé]l[eé]film|long.?m[eé]trage|court.?m[eé]trage|s[eé]rie t[eé]l[eé]vis[eé]e|animation)/i;
- return pages.filter(p=>{
+ const filmCategory=/(film|cin[eé]ma|t[eé]l[eé]film|long.?m[eé]trage|court.?m[eé]trage|s[eé]rie t[eé]l[e9]vis[eé]e|animation)/i;
+ const needle=clean.toLocaleLowerCase("fr");
+ return [...unique.values()].filter(p=>{
   if(!p.title||!p.extract)return false;
   const categories=(p.categories||[]).map(c=>c.title||"").join(" ");
   const searchable=p.title+" "+p.extract+" "+categories;
   if(adultBlock.test(searchable))return false;
-  return filmCategory.test(categories)||/\b(film|cin[eé]ma|s[eé]rie|dessin anim[eé])\b/i.test(p.title);
- }).map(p=>({title:p.title,kind:"Film / cinéma",year:(p.extract.match(/\b(?:19|20)\d{2}\b/)||[])[0]||"",desc:p.extract,image:p.thumbnail?.source||"",url:p.fullurl||"",colors:["#9bbdd5","#d6e5ec"]}));
+  const titleMatch=p.title.toLocaleLowerCase("fr").includes(needle);
+  const filmEvidence=filmCategory.test(categories)||/\b(film|long-m[eé]trage|cin[eé]ma|r[eé]alis[eé] par|sorti en)\b/i.test(p.extract);
+  return filmEvidence&&(filmCategory.test(categories)||titleMatch||/\b(film|cin[eé]ma|s[eé]rie|dessin anim[eé])\b/i.test(p.title));
+ }).sort((a,b)=>{
+  const aExact=a.title.toLocaleLowerCase("fr")===needle?1:0;
+  const bExact=b.title.toLocaleLowerCase("fr")===needle?1:0;
+  const aStarts=a.title.toLocaleLowerCase("fr").startsWith(needle)?1:0;
+  const bStarts=b.title.toLocaleLowerCase("fr").startsWith(needle)?1:0;
+  return bExact-aExact||bStarts-aStarts||(a.index||999)-(b.index||999);
+ }).slice(0,30).map(p=>({title:p.title,kind:"Film / cinéma",year:(p.extract.match(/\b(?:19|20)\d{2}\b/)||[])[0]||"",desc:p.extract,image:p.thumbnail?.source||"",url:p.fullurl||"",colors:["#9bbdd5","#d6e5ec"]}));
 }
 async function runStory(){
  const q=$("#story").value.trim();if(!q){$("#story").focus();return;}
