@@ -194,7 +194,28 @@ header,.search input,.prompt,.library-tools input,.folder-select,.secondary,.bub
 .video-platform{display:flex;flex-direction:column;justify-content:center;gap:8px;min-height:110px;padding:17px;border:1px solid rgba(255,255,255,.62);border-radius:20px;text-decoration:none;color:var(--ink);background:transparent!important}
 .video-platform strong{font-size:16px}.video-platform small{color:var(--muted)}
 @media(max-width:700px){.video-platforms{grid-template-columns:repeat(2,minmax(0,1fr))}}
-\n#app{filter:brightness(var(--tv-brightness,1)) contrast(var(--tv-contrast,1)) saturate(var(--tv-saturation,1))}\n</style>
+\n#app{filter:brightness(var(--tv-brightness,1)) contrast(var(--tv-contrast,1)) saturate(var(--tv-saturation,1))}\n
+/* CORRECTIONS D'AFFICHAGE : cadres strictement transparents, sphère conservée, barre non fixe */
+header{position:relative!important;top:auto!important;z-index:2!important;background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+#app .hero,#app .tile,#app .poster,#app .fifou-intro,#app .chat,#app .candidate,#app .folder-card,#app .library-cover,#app .private-space,#app .video-platform,#modalRoot .dialog,#modalRoot .candidate,#app .meta,#app .library-cover-info,#app .art,#app .library-cover-art,#app .miniart,#app input,#app textarea,#app select,#app .bubble,#app .secondary{background:transparent!important;background-color:transparent!important;background-image:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+#app .hero:after{display:block!important;content:""!important;position:absolute!important;width:min(42vw,440px)!important;height:min(42vw,440px)!important;right:4%!important;top:50%!important;transform:translateY(-50%)!important;border-radius:50%!important;opacity:1!important;filter:none!important;background:radial-gradient(circle at 32% 27%,#fff 0%,rgba(255,255,255,.96) 5%,rgba(211,240,250,.88) 13%,rgba(155,205,232,.62) 28%,rgba(179,166,235,.34) 48%,rgba(255,255,255,.08) 65%,transparent 72%)!important;box-shadow:inset -22px -25px 55px rgba(106,125,190,.18),inset 15px 13px 38px rgba(255,255,255,.9),0 0 70px rgba(165,205,235,.35)!important;pointer-events:none!important}
+#app .hero{background:transparent!important;overflow:hidden!important}
+#app .poster-row{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:18px!important}
+#app .poster{min-width:0!important;overflow:hidden!important}
+#app .art{height:220px!important;background:transparent!important;color:var(--ink)!important;text-shadow:none!important;border-bottom:1px solid rgba(255,255,255,.16)}
+#app .art:before{display:none!important}
+#app .video-platforms{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+#app .video-platform{cursor:pointer!important;text-align:left!important}
+#app .video-platform:hover{box-shadow:0 0 0 1px var(--electric-a),0 0 18px var(--electric-a),0 0 32px var(--electric-b)!important}
+#videoViewer{margin:18px 0 30px;padding:0!important;background:transparent!important;border:0!important}
+#videoViewer .viewer-frame{width:100%;height:min(68vh,680px);min-height:360px;border:1px solid rgba(255,255,255,.28);border-radius:20px;background:transparent;box-shadow:0 0 18px color-mix(in srgb,var(--electric-a) 40%,transparent),0 0 30px color-mix(in srgb,var(--electric-b) 30%,transparent)}
+#videoViewer iframe{width:100%;height:100%;border:0;border-radius:20px;background:transparent}
+#videoViewer .viewer-search{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+#videoViewer input{flex:1;min-width:200px;padding:12px 14px;border:1px solid color-mix(in srgb,var(--electric-b) 45%,transparent);border-radius:14px;color:var(--ink)}
+#videoViewer .viewer-note{font-size:12px;color:var(--muted)}
+@media(max-width:850px){#app .poster-row,#app .video-platforms{grid-template-columns:repeat(2,minmax(0,1fr))!important}#app .art{height:180px!important}}
+@media(max-width:600px){header{position:relative!important;top:auto!important}#app .hero:after{width:210px!important;height:210px!important;right:-65px!important;top:65%!important;opacity:.72!important}#videoViewer .viewer-frame{height:55vh;min-height:280px}}
+</style>
 </head>
 <body><div class="shell">
 <header>
@@ -214,21 +235,25 @@ header,.search input,.prompt,.library-tools input,.folder-select,.secondary,.bub
 
 <section id="discover"><div class="section-head"><div><h2>Quelques univers à découvrir</h2><p>Exemples de contenus de démonstration — le catalogue réel sera connecté ensuite.</p></div><button class="link" id="allTitles">Voir la sélection →</button></div><div class="poster-row" id="titles"></div></section>
 <section id="video" aria-label="Vidéo et découverte">
-<div class="section-head"><div><h2>Vidéo & Découverte</h2><p>Retrouvez vos plateformes vidéo et ouvrez-les directement.</p></div></div>
+<div class="section-head"><div><h2>Vidéo & Découverte</h2><p>Choisissez une plateforme et consultez les contenus dans cet espace intégré lorsque le service autorise l’affichage embarqué.</p></div></div>
 <div class="video-platforms">
-<a class="video-platform" href="https://www.tokyvideo.com/" target="_blank" rel="noopener noreferrer"><strong>▶ Tokyvideo</strong><small>Vidéos et découvertes</small></a>
-<a class="video-platform" href="https://www.dailymotion.com/" target="_blank" rel="noopener noreferrer"><strong>▶ Dailymotion</strong><small>Vidéos, actualités et créations</small></a>
-<a class="video-platform" href="https://www.rakuten.tv/fr" target="_blank" rel="noopener noreferrer"><strong>▶ Rakuten TV</strong><small>Films, séries et chaînes</small></a>
-<a class="video-platform" href="https://pluto.tv/fr/live-tv" target="_blank" rel="noopener noreferrer"><strong>◉ Pluto TV</strong><small>Chaînes et programmes gratuits</small></a>
-<a class="video-platform" href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer"><strong>▶ YouTube</strong><small>Vidéos, chaînes et découvertes</small></a>
-<a class="video-platform" href="https://www.arte.tv/fr/" target="_blank" rel="noopener noreferrer"><strong>✦ ARTE</strong><small>Films et documentaires</small></a>
-<a class="video-platform" href="https://www.france.tv/" target="_blank" rel="noopener noreferrer"><strong>◉ france.tv</strong><small>Programmes et replay</small></a>
-<a class="video-platform" href="https://vimeo.com/" target="_blank" rel="noopener noreferrer"><strong>▶ Vimeo</strong><small>Films et créations vidéo</small></a>
-<a class="video-platform" href="https://www.twitch.tv/" target="_blank" rel="noopener noreferrer"><strong>◉ Twitch</strong><small>Directs et communautés</small></a>
-<a class="video-platform" href="https://www.tf1.fr/" target="_blank" rel="noopener noreferrer"><strong>TF1+</strong><small>Programmes et replay</small></a>
-<a class="video-platform" href="https://www.m6.fr/" target="_blank" rel="noopener noreferrer"><strong>M6+</strong><small>Programmes et replay</small></a>
-<a class="video-platform" href="https://www.ina.fr/" target="_blank" rel="noopener noreferrer"><strong>INA</strong><small>Archives audiovisuelles</small></a>
-</div></section>
+<button class="video-platform" type="button" data-platform="Tokyvideo" data-platform-url="https://www.tokyvideo.com/"><strong>▶ Tokyvideo</strong><small>Vidéos et découvertes</small></button>
+<button class="video-platform" type="button" data-platform="Dailymotion" data-platform-url="https://www.dailymotion.com/"><strong>▶ Dailymotion</strong><small>Vidéos, actualités et créations</small></button>
+<button class="video-platform" type="button" data-platform="Rakuten TV" data-platform-url="https://www.rakuten.tv/fr"><strong>▶ Rakuten TV</strong><small>Films, séries et chaînes</small></button>
+<button class="video-platform" type="button" data-platform="Pluto TV" data-platform-url="https://pluto.tv/fr/live-tv"><strong>◉ Pluto TV</strong><small>Chaînes et programmes gratuits</small></button>
+<button class="video-platform" type="button" data-platform="YouTube" data-platform-url="https://www.youtube.com/"><strong>▶ YouTube</strong><small>Vidéos, chaînes et découvertes</small></button>
+<button class="video-platform" type="button" data-platform="ARTE" data-platform-url="https://www.arte.tv/fr/"><strong>✦ ARTE</strong><small>Films et documentaires</small></button>
+<button class="video-platform" type="button" data-platform="france.tv" data-platform-url="https://www.france.tv/"><strong>◉ france.tv</strong><small>Programmes et replay</small></button>
+<button class="video-platform" type="button" data-platform="Vimeo" data-platform-url="https://vimeo.com/"><strong>▶ Vimeo</strong><small>Films et créations vidéo</small></button>
+<button class="video-platform" type="button" data-platform="Twitch" data-platform-url="https://www.twitch.tv/"><strong>◉ Twitch</strong><small>Directs et communautés</small></button>
+<button class="video-platform" type="button" data-platform="TF1+" data-platform-url="https://www.tf1.fr/"><strong>TF1+</strong><small>Programmes et replay</small></button>
+<button class="video-platform" type="button" data-platform="M6+" data-platform-url="https://www.m6.fr/"><strong>M6+</strong><small>Programmes et replay</small></button>
+<button class="video-platform" type="button" data-platform="INA" data-platform-url="https://www.ina.fr/"><strong>INA</strong><small>Archives audiovisuelles</small></button>
+</div>
+<div id="videoViewer"><div class="section-head"><div><h2 id="viewerTitle">Lecteur intégré</h2><p>Les services compatibles s’affichent ici sans quitter Mon Appli TV.</p></div></div>
+<div class="viewer-search"><input id="videoQuery" type="search" placeholder="Rechercher une vidéo ou coller un lien compatible…"><button class="primary" id="videoSearchButton">Rechercher dans l’application</button><button class="secondary" id="videoCloseButton">Fermer le lecteur</button></div>
+<div class="viewer-frame"><iframe id="platformFrame" title="Lecteur vidéo intégré" src="about:blank" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+<p class="viewer-note" id="viewerNote">Certains services interdisent l’intégration dans une autre application. Dans ce cas, leur lecteur ne peut pas être affiché ici.</p></div></section>
 <section class="fifou" id="fifou">
 <div class="fifou-intro"><div class="fifou-mark"><span class="orb" style="width:30px;height:30px"></span> FIFOU</div><h2>FIFOU est là pour vous…</h2><p>Aidez-la à retrouver votre film : racontez-lui votre souvenir, sans avoir besoin d’écrire le titre.</p><textarea id="story" class="prompt" placeholder="Décrivez votre film ou votre souvenir ici…"></textarea><div class="actions"><button class="primary" id="voiceSearch" type="button">🎙 Parler à FIFOU</button><button class="secondary" id="findStory">✦ Rechercher</button></div><p id="voiceStatus" class="empty" aria-live="polite">Vous pouvez écrire ou utiliser le micro si votre appareil le permet.</p></div>
 <div class="chat"><div class="chat-top"><strong>Conversation avec FIFOU</strong><span class="status">Mode démonstration</span></div><div class="bubble">Bonjour ! Racontez-moi le film que vous cherchez. Je peux vous proposer des pistes et vous poser des questions pour affiner la recherche.</div><div id="chatResults"><div class="empty">Votre recherche et les pistes possibles apparaîtront ici.</div></div></div>
@@ -250,6 +275,25 @@ function showModal(title,body){$("#modalRoot").innerHTML='<div class="overlay" i
 function storySearch(q){const words=q.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").split(/[^a-z0-9]+/).filter(w=>w.length>3);let ranked=demo.map(x=>({x,score:words.reduce((n,w)=>n+((x.desc+" "+x.title+" "+x.kind).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").includes(w)?1:0),0)})).filter(a=>a.score>0).sort((a,b)=>b.score-a.score);return ranked;}
 function runStory(){const q=$("#story").value.trim();if(!q){$("#story").focus();return;}const hits=storySearch(q);$("#chatResults").innerHTML='<div class="bubble user">'+q.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]))+'</div><div class="bubble">Je compare votre description aux exemples disponibles dans cette maquette. Ces pistes ne constituent pas encore une recherche dans un catalogue mondial.</div>'+(hits.length?'<div class="result-list">'+hits.map(a=>'<div class="candidate"><div class="miniart"></div><div><strong>'+a.x.title+'</strong><small>'+a.x.kind+' · '+a.x.year+' · correspondance indicative</small><div>'+a.x.desc+'</div></div></div>').join("")+'</div>':'<div class="empty">Aucun exemple ne correspond assez à cette description. Dans la version connectée, FIFOU pourra élargir la recherche et vous demander un indice supplémentaire.</div>');}
 drawTitles();
+
+const platformEmbed={
+ "YouTube":q=>"https://www.youtube.com/embed?listType=search&list="+encodeURIComponent(q||"films bandes annonces"),
+ "Dailymotion":q=>"https://www.dailymotion.com/embed/video/x8n4w2g",
+ "Tokyvideo":q=>"https://www.tokyvideo.com/","Rakuten TV":q=>"https://www.rakuten.tv/fr","Pluto TV":q=>"https://pluto.tv/fr/live-tv",
+ "ARTE":q=>"https://www.arte.tv/fr/","france.tv":q=>"https://www.france.tv/","Vimeo":q=>"https://vimeo.com/","Twitch":q=>"https://www.twitch.tv/","TF1+":q=>"https://www.tf1.fr/","M6+":q=>"https://www.m6.fr/","INA":q=>"https://www.ina.fr/"
+};
+function openPlatformInside(name,url){
+ const frame=$("#platformFrame");if(!frame)return;
+ const query=$("#videoQuery").value.trim();
+ $("#viewerTitle").textContent=name+" · lecteur intégré";
+ frame.src=platformEmbed[name]?platformEmbed[name](query):url;
+ $("#viewerNote").textContent="La plateforme est chargée dans le cadre intégré. Si le service bloque l’affichage embarqué, son navigateur interdit cette intégration ; il faudra alors un lecteur/API officiel ou une autorisation du service.";
+ $("#videoViewer").scrollIntoView({behavior:"smooth",block:"start"});
+}
+document.querySelectorAll("[data-platform]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[data-platform]").forEach(x=>x.classList.toggle("platform-selected",x===b));openPlatformInside(b.dataset.platform,b.dataset.platformUrl)}));
+$("#videoSearchButton").onclick=()=>openPlatformInside("YouTube","");
+$("#videoCloseButton").onclick=()=>{$("#platformFrame").src="about:blank";$("#viewerTitle").textContent="Lecteur intégré"};
+
 let fifouRecognition=null;
 $("#voiceSearch").onclick=()=>{
  const SpeechAPI=window.SpeechRecognition||window.webkitSpeechRecognition;
