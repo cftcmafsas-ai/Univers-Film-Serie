@@ -116,13 +116,47 @@ footer{border-color:rgba(255,255,255,.72)}
 #voiceSearch{display:inline-flex;align-items:center;gap:9px}
 #voiceSearch.listening{background:linear-gradient(135deg,#d9a8b7,#b9c9e6);box-shadow:0 0 0 5px rgba(190,170,215,.18),0 0 24px rgba(180,160,210,.35)}
 #voiceStatus{min-height:20px}
+
+/* TRANSPARENCE REELLE + CONTOURS ELECTRIQUES */
+:root{--electric-a:#ff62c6;--electric-b:#9b70ff;--surface-alpha:.13}
+body{background:
+ radial-gradient(ellipse at 18% 12%,rgba(255,111,205,.17),transparent 38%),
+ radial-gradient(ellipse at 82% 25%,rgba(142,111,255,.18),transparent 40%),
+ linear-gradient(135deg,#dceaf7 0%,#e9e2f5 48%,#dceef2 100%);
+ background-attachment:fixed}
+header,.hero,.tile,.poster,.fifou-intro,.chat,.dialog,.folder-card,.library-cover,.candidate{
+ background:rgba(255,255,255,var(--surface-alpha))!important;
+ -webkit-backdrop-filter:blur(10px) saturate(125%)!important;
+ backdrop-filter:blur(10px) saturate(125%)!important;
+ border:1px solid rgba(255,255,255,.38)!important;
+ box-shadow:0 0 0 1px color-mix(in srgb,var(--electric-a) 30%,transparent),
+ 0 0 13px color-mix(in srgb,var(--electric-a) 42%,transparent),
+ 0 0 26px color-mix(in srgb,var(--electric-b) 27%,transparent),
+ inset 0 0 12px rgba(255,255,255,.12)!important;
+}
+.hero{background:rgba(255,255,255,calc(var(--surface-alpha) + .015))!important}
+.tile:hover,.poster:hover,.folder-card:hover,.library-cover:hover{
+ box-shadow:0 0 0 1px var(--electric-a),0 0 17px var(--electric-a),0 0 34px var(--electric-b)!important;
+}
+.search input,.prompt,.library-tools input,.folder-select,.secondary,.bubble{
+ background:rgba(255,255,255,.12)!important;
+ border:1px solid color-mix(in srgb,var(--electric-b) 48%,rgba(255,255,255,.4))!important;
+ backdrop-filter:blur(8px)!important;
+}
+.primary{background:linear-gradient(110deg,var(--electric-a),var(--electric-b))!important;color:white!important}
+.nav button.active,.nav button:hover{background:rgba(255,255,255,.13)!important;box-shadow:0 0 12px var(--electric-b)}
+.dialog{background:rgba(235,240,250,.20)!important}
+.overlay{background:rgba(45,55,78,.10)!important;backdrop-filter:blur(7px)!important}
+#settingsButton{border:1px solid rgba(255,255,255,.3);border-radius:13px;padding:9px 12px;background:rgba(255,255,255,.1);color:var(--ink)}
+.private-space{margin:18px 0;padding:16px;border-radius:20px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.10);box-shadow:0 0 15px var(--electric-b)}
+@media(max-width:600px){#settingsButton{font-size:11px;padding:7px}}
 </style>
 </head>
 <body><div class="shell">
 <header>
  <div class="brand"><div class="orb" aria-hidden="true"></div><div><strong>MON APPLI TV</strong><small>LE CINÉMA À VOTRE FAÇON</small></div></div>
  <div class="search"><input id="globalSearch" type="search" placeholder="Rechercher un film, une série, une histoire…" aria-label="Recherche"></div>
- <nav class="nav"><button class="active" data-page="home">Accueil</button><button data-page="library">Ma bibliothèque</button><button data-page="services">Plateformes</button></nav>
+ <nav class="nav"><button class="active" data-page="home">Accueil</button><button data-page="library">Ma bibliothèque</button><button data-page="services">Plateformes</button><button id="settingsButton" aria-label="Paramètres">⚙ Paramètres</button></nav>
  <button class="profile" id="profile" aria-label="Profil">R</button>
 </header>
 <main id="app">
@@ -133,11 +167,7 @@ footer{border-color:rgba(255,255,255,.72)}
 <button class="tile" data-action="library"><span class="ico">♡</span><strong>Ma bibliothèque</strong><small>Favoris et liste à voir</small></button>
 <button class="tile" data-action="services"><span class="ico">▤</span><strong>Mes plateformes</strong><small>Vos abonnements et accès</small></button>
 </div></section>
-<section id="lgbtq" style="margin-top:34px"><div class="section-head"><div><h2>Cinéma LGBTQ+</h2><p>Un espace dédié aux films gays, romances, séries et documentaires LGBTQ+.</p></div></div><div class="tiles">
-<a class="tile" href="https://www.queerscreen.fr/" target="_blank" rel="noopener noreferrer" style="text-decoration:none"><span class="ico">♡</span><strong>QueerScreen</strong><small>Plateforme française spécialisée · abonnement externe</small></a>
-<a class="tile" href="https://www.netflix.com/fr/browse/genre/5977" target="_blank" rel="noopener noreferrer" style="text-decoration:none"><span class="ico">▣</span><strong>Netflix · Films LGBTQ+</strong><small>Collection officielle Netflix France</small></a>
-<a class="tile" href="https://www.gagaoolala.com/" target="_blank" rel="noopener noreferrer" style="text-decoration:none"><span class="ico">✧</span><strong>GagaOOLala</strong><small>Cinéma gay, lesbien, queer, BL et GL</small></a>
-</div></section>
+
 <section id="discover"><div class="section-head"><div><h2>Quelques univers à découvrir</h2><p>Exemples de contenus de démonstration — le catalogue réel sera connecté ensuite.</p></div><button class="link" id="allTitles">Voir la sélection →</button></div><div class="poster-row" id="titles"></div></section>
 <section class="fifou" id="fifou">
 <div class="fifou-intro"><div class="fifou-mark"><span class="orb" style="width:30px;height:30px"></span> FIFOU</div><h2>FIFOU est là pour vous…</h2><p>Aidez-la à retrouver votre film : racontez-lui votre souvenir, sans avoir besoin d’écrire le titre.</p><textarea id="story" class="prompt" placeholder="Décrivez votre film ou votre souvenir ici…"></textarea><div class="actions"><button class="primary" id="voiceSearch" type="button">🎙 Parler à FIFOU</button><button class="secondary" id="findStory">✦ Rechercher</button></div><p id="voiceStatus" class="empty" aria-live="polite">Vous pouvez écrire ou utiliser le micro si votre appareil le permet.</p></div>
@@ -209,7 +239,8 @@ function renderLibrary(){
  const folderCards=folders.map((name,i)=>'<button class="folder-card" data-open-folder="'+i+'"><span class="folder-icon">▰</span><strong>'+escapeHtml(name)+'</strong><small>'+(folderItems[name]||[]).length+' film(s) · ouvrir</small></button>').join("");
  const favCards=favorites.map((t,i)=>'<div class="library-cover-wrap" style="position:relative">'+libraryCover(t,"♥ Favori",i)+'<button class="secondary remove-fav" data-title="'+escapeHtml(t)+'" style="margin-top:6px;width:100%">Retirer des favoris</button></div>').join("");
  const savedCards=saved.map((t,i)=>'<div class="library-cover-wrap" style="position:relative">'+libraryCover(t,"À regarder",i)+'<button class="secondary remove-saved" data-index="'+i+'" style="margin-top:6px;width:100%">Retirer de la liste</button></div>').join("");
- showModal("Ma bibliothèque",'<p class="empty">Vos films, vos favoris et vos collections présentés en mosaïque.</p><div class="library-tools"><input id="newFolderName" placeholder="Nom du nouveau dossier"><button class="primary" id="createFolder">＋ Créer un dossier</button></div><h3>Mes dossiers</h3><div class="folder-grid">'+(folderCards||'<p class="empty">Aucun dossier. Créez votre première collection.</p>')+'</div><h3>♥ Mes favoris ('+favorites.length+')</h3>'+(favCards?'<div class="library-mosaic">'+favCards+'</div>':'<p class="empty">Vos films favoris apparaîtront ici sous forme de jaquettes.</p>')+'<h3>Ma liste à voir ('+saved.length+')</h3>'+(savedCards?'<div class="library-mosaic">'+savedCards+'</div>':'<p class="empty">Les films ajoutés à votre liste apparaîtront ici en mosaïque.</p>')+(saved.length?'<div class="actions"><button class="secondary" id="clearSaved">Vider la liste à voir</button></div>':""));
+ showModal("Ma bibliothèque",'<p class="empty">Vos films, vos favoris et vos collections présentés en mosaïque.</p><div class="library-tools"><input id="newFolderName" placeholder="Nom du nouveau dossier"><button class="primary" id="createFolder">＋ Créer un dossier</button></div><h3>Mes dossiers</h3><div class="folder-grid">'+(folderCards||'<p class="empty">Aucun dossier. Créez votre première collection.</p>')+'</div>'<div class="private-space"><strong>◈ Espace privé · Cinéma LGBTQ+</strong><p class="empty">Plateformes et sélections LGBTQ+ réunies dans cet espace discret de votre bibliothèque.</p><button class="secondary" id="openLgbtSpace">Ouvrir l’espace</button></div>'+<h3>♥ Mes favoris ('+favorites.length+')</h3>'+(favCards?'<div class="library-mosaic">'+favCards+'</div>':'<p class="empty">Vos films favoris apparaîtront ici sous forme de jaquettes.</p>')+'<h3>Ma liste à voir ('+saved.length+')</h3>'+(savedCards?'<div class="library-mosaic">'+savedCards+'</div>':'<p class="empty">Les films ajoutés à votre liste apparaîtront ici en mosaïque.</p>')+(saved.length?'<div class="actions"><button class="secondary" id="clearSaved">Vider la liste à voir</button></div>':""));
+ const privateButton=$("#openLgbtSpace");if(privateButton)privateButton.onclick=()=>showModal("Espace privé · Cinéma LGBTQ+","<p>Vos plateformes LGBTQ+ sont regroupées ici. Elles ne sont plus affichées sur l’accueil.</p><div><div class=\"section-head\"><div><h2>Cinéma LGBTQ+</h2><p>Un espace dédié aux films gays, romances, séries et documentaires LGBTQ+.</p></div></div><div class=\"tiles\">\n<a class=\"tile\" href=\"https://www.queerscreen.fr/\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"text-decoration:none\"><span class=\"ico\">♡</span><strong>QueerScreen</strong><small>Plateforme française spécialisée · abonnement externe</small></a>\n<a class=\"tile\" href=\"https://www.netflix.com/fr/browse/genre/5977\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"text-decoration:none\"><span class=\"ico\">▣</span><strong>Netflix · Films LGBTQ+</strong><small>Collection officielle Netflix France</small></a>\n<a class=\"tile\" href=\"https://www.gagaoolala.com/\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"text-decoration:none\"><span class=\"ico\">✧</span><strong>GagaOOLala</strong><small>Cinéma gay, lesbien, queer, BL et GL</small></a>\n</div></div>");
  $("#createFolder").onclick=()=>{const name=$("#newFolderName").value.trim();if(!name)return;const a=getFolders();if(a.some(n=>n.toLowerCase()===name.toLowerCase())){$("#newFolderName").value="";return;}a.push(name);localStorage.setItem("matv-folders",JSON.stringify(a));renderLibrary();};
  document.querySelectorAll(".remove-saved").forEach(b=>b.onclick=()=>{const a=getSaved();a.splice(+b.dataset.index,1);localStorage.setItem("matv-list",JSON.stringify(a));renderLibrary()});
  document.querySelectorAll(".remove-fav").forEach(b=>b.onclick=()=>{const a=getFavorites().filter(t=>t!==b.dataset.title);localStorage.setItem("matv-favorites",JSON.stringify(a));renderLibrary()});
@@ -231,4 +262,28 @@ function renderPlatforms(){
  showModal("Mes plateformes",'<p class="empty">Cochez les services auxquels vous êtes abonné(e). FIFOU pourra ensuite prioriser les titres inclus dans vos abonnements. Cette sélection ne connecte pas encore les comptes des plateformes.</p><div class="result-list">'+platformOptions.map(p=>'<label class="candidate" style="align-items:center"><input type="checkbox" class="platform-check" value="'+p+'" '+(selected.includes(p)?"checked":"")+' style="width:18px;height:18px"><strong>'+p+'</strong></label>').join("")+'</div><div class="actions"><button class="primary" id="savePlatforms">Enregistrer mes plateformes</button></div><p id="platformSaved" class="empty" aria-live="polite"></p>');
  $("#savePlatforms").onclick=()=>{const values=[...document.querySelectorAll(".platform-check:checked")].map(x=>x.value);localStorage.setItem("matv-platforms",JSON.stringify(values));$("#platformSaved").textContent="✓ Vos plateformes sont enregistrées sur cet appareil.";};
 }
+
+function openPreferences(){
+ const saved=localStorage.getItem("matv-electric")||"pinkpurple";
+ const alpha=Number(localStorage.getItem("matv-transparency")||"13");
+ showModal("Paramètres · Mes préférences",'<p>Personnalisez l’apparence de Mon Appli TV.</p><h3>Contours lumineux</h3><div class="result-list"><label class="candidate"><input type="radio" name="electric" value="pinkpurple" '+(saved==="pinkpurple"?"checked":"")+'> Rose et violet électrique</label><label class="candidate"><input type="radio" name="electric" value="pink" '+(saved==="pink"?"checked":"")+'> Rose électrique</label><label class="candidate"><input type="radio" name="electric" value="purple" '+(saved==="purple"?"checked":"")+'> Violet électrique</label></div><h3>Transparence des cadres</h3><input id="transparencyRange" type="range" min="4" max="35" value="'+alpha+'" style="width:100%"><p id="transparencyValue" class="empty">'+alpha+' % d’opacité — le fond reste visible derrière les cadres.</p><div class="actions"><button class="primary" id="savePreferences">Enregistrer mes préférences</button></div>');
+ $("#transparencyRange").oninput=()=>$("#transparencyValue").textContent=$("#transparencyRange").value+' % d’opacité — le fond reste visible derrière les cadres.';
+ $("#savePreferences").onclick=()=>{
+  const accent=document.querySelector('input[name="electric"]:checked').value;
+  const opacity=$("#transparencyRange").value;
+  localStorage.setItem("matv-electric",accent);localStorage.setItem("matv-transparency",opacity);
+  applyPreferences();$("#modalRoot").innerHTML="";
+ };
+}
+function applyPreferences(){
+ const accent=localStorage.getItem("matv-electric")||"pinkpurple";
+ const alpha=(Number(localStorage.getItem("matv-transparency")||"13")/100).toFixed(2);
+ document.documentElement.style.setProperty("--surface-alpha",alpha);
+ if(accent==="pink"){document.documentElement.style.setProperty("--electric-a","#ff62c6");document.documentElement.style.setProperty("--electric-b","#ff62c6")}
+ else if(accent==="purple"){document.documentElement.style.setProperty("--electric-a","#9b70ff");document.documentElement.style.setProperty("--electric-b","#9b70ff")}
+ else{document.documentElement.style.setProperty("--electric-a","#ff62c6");document.documentElement.style.setProperty("--electric-b","#9b70ff")}
+}
+
+applyPreferences();
+$("#settingsButton").onclick=openPreferences;
 </script></body></html>
