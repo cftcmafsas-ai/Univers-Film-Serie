@@ -168,13 +168,39 @@ header,.hero,.tile,.poster,.fifou-intro,.chat,.dialog,.folder-card,.library-cove
 :focus-visible{outline:3px solid var(--electric-a)!important;outline-offset:5px!important;box-shadow:0 0 0 2px var(--electric-b),0 0 22px var(--electric-a)!important}
 .remote-hint{font-size:12px;color:var(--muted);margin:10px 0}
 .wallpaper-preview{width:100%;height:100px;border-radius:14px;background-position:center;background-size:cover;border:1px solid rgba(255,255,255,.35)}
+
+/* Intérieurs des cadres totalement vides : aucune couleur ni vitre */
+#app .hero,#app .tile,#app .poster,#app .fifou-intro,#app .chat,
+#app .candidate,#app .folder-card,#app .library-cover,#app .private-space,
+#app .art,#app .library-cover-art,#app .miniart,#app .meta,#app .library-cover-info,
+#modalRoot .overlay,#modalRoot .dialog,#modalRoot .candidate,
+header,.search input,.prompt,.library-tools input,.folder-select,.secondary,.bubble{
+ background:transparent!important;
+ background-color:transparent!important;
+ background-image:none!important;
+ -webkit-backdrop-filter:none!important;
+ backdrop-filter:none!important;
+}
+#app .hero:after{display:none!important}
+#app .hero,#app .tile,#app .poster,#app .fifou-intro,#app .chat,
+#app .candidate,#app .folder-card,#app .library-cover,#app .private-space,
+#modalRoot .dialog,.video-platform{
+ box-shadow:0 0 0 1px color-mix(in srgb,var(--electric-a) 62%,transparent),
+ 0 0 15px color-mix(in srgb,var(--electric-a) 48%,transparent),
+ 0 0 27px color-mix(in srgb,var(--electric-b) 42%,transparent)!important;
+}
+#modalRoot .overlay{background:transparent!important;backdrop-filter:none!important}
+.video-platforms{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:16px 0}
+.video-platform{display:flex;flex-direction:column;justify-content:center;gap:8px;min-height:110px;padding:17px;border:1px solid rgba(255,255,255,.62);border-radius:20px;text-decoration:none;color:var(--ink);background:transparent!important}
+.video-platform strong{font-size:16px}.video-platform small{color:var(--muted)}
+@media(max-width:700px){.video-platforms{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body><div class="shell">
 <header>
  <div class="brand"><div class="orb" aria-hidden="true"></div><div><strong>MON APPLI TV</strong><small>LE CINÉMA À VOTRE FAÇON</small></div></div>
  <div class="search"><input id="globalSearch" type="search" placeholder="Rechercher un film, une série, une histoire…" aria-label="Recherche"></div>
- <nav class="nav"><button class="active" data-page="home">Accueil</button><button data-page="library">Ma bibliothèque</button><button data-page="services">Plateformes</button><button id="settingsButton" aria-label="Paramètres">⚙ Paramètres</button></nav>
+ <nav class="nav"><button class="active" data-page="home">Accueil</button><button data-page="library">Ma bibliothèque</button><button data-page="services">Plateformes</button><button data-page="video">Vidéo</button><button id="settingsButton" aria-label="Paramètres">⚙ Paramètres</button></nav>
  <button class="profile" id="profile" aria-label="Profil">R</button>
 </header>
 <main id="app">
@@ -187,6 +213,14 @@ header,.hero,.tile,.poster,.fifou-intro,.chat,.dialog,.folder-card,.library-cove
 </div></section>
 
 <section id="discover"><div class="section-head"><div><h2>Quelques univers à découvrir</h2><p>Exemples de contenus de démonstration — le catalogue réel sera connecté ensuite.</p></div><button class="link" id="allTitles">Voir la sélection →</button></div><div class="poster-row" id="titles"></div></section>
+<section id="video" aria-label="Vidéo et découverte">
+<div class="section-head"><div><h2>Vidéo & Découverte</h2><p>Retrouvez vos plateformes vidéo et ouvrez-les directement.</p></div></div>
+<div class="video-platforms">
+<a class="video-platform" href="https://www.tokyvideo.com/" target="_blank" rel="noopener noreferrer"><strong>▶ Tokyvideo</strong><small>Accéder à la plateforme vidéo</small></a>
+<a class="video-platform" href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer"><strong>▶ YouTube</strong><small>Vidéos, chaînes et découvertes</small></a>
+<a class="video-platform" href="https://www.arte.tv/fr/" target="_blank" rel="noopener noreferrer"><strong>✦ ARTE</strong><small>Films et documentaires</small></a>
+<a class="video-platform" href="https://www.france.tv/" target="_blank" rel="noopener noreferrer"><strong>◉ france.tv</strong><small>Programmes et replay</small></a>
+</div></section>
 <section class="fifou" id="fifou">
 <div class="fifou-intro"><div class="fifou-mark"><span class="orb" style="width:30px;height:30px"></span> FIFOU</div><h2>FIFOU est là pour vous…</h2><p>Aidez-la à retrouver votre film : racontez-lui votre souvenir, sans avoir besoin d’écrire le titre.</p><textarea id="story" class="prompt" placeholder="Décrivez votre film ou votre souvenir ici…"></textarea><div class="actions"><button class="primary" id="voiceSearch" type="button">🎙 Parler à FIFOU</button><button class="secondary" id="findStory">✦ Rechercher</button></div><p id="voiceStatus" class="empty" aria-live="polite">Vous pouvez écrire ou utiliser le micro si votre appareil le permet.</p></div>
 <div class="chat"><div class="chat-top"><strong>Conversation avec FIFOU</strong><span class="status">Mode démonstration</span></div><div class="bubble">Bonjour ! Racontez-moi le film que vous cherchez. Je peux vous proposer des pistes et vous poser des questions pour affiner la recherche.</div><div id="chatResults"><div class="empty">Votre recherche et les pistes possibles apparaîtront ici.</div></div></div>
@@ -239,7 +273,7 @@ $("#explore").onclick=()=>$("#discover").scrollIntoView({behavior:"smooth"});
 $("#allTitles").onclick=()=>showModal("Sélection de démonstration",'<p>La sélection actuelle sert à tester l’interface. Le catalogue et les disponibilités réelles seront ajoutés via des sources autorisées.</p>'+demo.map(x=>'<p><strong>'+x.title+'</strong> — '+x.kind+', '+x.year+'</p>').join(""));
 document.addEventListener("click",e=>{const p=e.target.closest("[data-title]");if(p){const x=demo[+p.dataset.title];const fav=getFavorites().includes(x.title);const folders=getFolders();showModal(x.title,'<p>'+x.desc+'</p><p><strong>'+x.kind+' · '+x.year+'</strong></p><p class="empty">Les options de visionnage et les bandes-annonces seront affichées après connexion aux sources de catalogue et de disponibilité.</p><div class="actions"><button class="primary" id="saveTitle">＋ Ajouter à ma bibliothèque</button><button class="secondary" id="toggleFavorite">'+(fav?"♥ Retirer des favoris":"♡ Ajouter aux favoris")+'</button></div><div class="library-tools"><select class="folder-select" id="targetFolder"><option value="">Choisir un dossier…</option>'+folders.map(n=>'<option value="'+escapeHtml(n)+'">'+escapeHtml(n)+'</option>').join("")+'</select><button class="secondary" id="putInFolder">Classer</button></div><p id="titleFeedback" class="empty" aria-live="polite"></p>');$("#saveTitle").onclick=()=>{let a=getSaved();if(!a.includes(x.title))a.push(x.title);localStorage.setItem("matv-list",JSON.stringify(a));$("#titleFeedback").textContent="✓ Ajouté à votre bibliothèque.";};$("#toggleFavorite").onclick=()=>{let a=getFavorites();a=a.includes(x.title)?a.filter(t=>t!==x.title):[...a,x.title];localStorage.setItem("matv-favorites",JSON.stringify(a));$("#toggleFavorite").textContent=a.includes(x.title)?"♥ Retirer des favoris":"♡ Ajouter aux favoris";$("#toggleFavorite").classList.toggle("favorite-on",a.includes(x.title));$("#titleFeedback").textContent=a.includes(x.title)?"✓ Ajouté aux favoris.":"Retiré des favoris.";};$("#putInFolder").onclick=()=>{const name=$("#targetFolder").value;if(!name){$("#titleFeedback").textContent="Choisissez d’abord un dossier.";return;}let map=getFolderItems();map[name]=map[name]||[];if(!map[name].includes(x.title))map[name].push(x.title);localStorage.setItem("matv-folder-items",JSON.stringify(map));$("#titleFeedback").textContent="✓ Classé dans « "+name+" ».";};}
 const action=e.target.closest("[data-action]");if(action){const a=action.dataset.action;if(a==="memory")$("#startSearch").click();else if(a==="discover")$("#discover").scrollIntoView({behavior:"smooth"});else if(a==="library"){renderLibrary();}else if(a==="services"){renderPlatforms();}}});
-document.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-page]").forEach(x=>x.classList.toggle("active",x===b));if(b.dataset.page==="library")renderLibrary();else if(b.dataset.page==="services")renderPlatforms();else $("#discover").scrollIntoView({behavior:"smooth"});});
+document.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-page]").forEach(x=>x.classList.toggle("active",x===b));if(b.dataset.page==="library")renderLibrary();else if(b.dataset.page==="services")renderPlatforms();else if(b.dataset.page==="video")$("#video").scrollIntoView({behavior:"smooth"});else $("#discover").scrollIntoView({behavior:"smooth"});});
 $("#profile").onclick=()=>showModal("Compte Mon Appli TV","<p>La création de comptes personnels avec mot de passe sera activée après le branchement du service d’authentification sécurisé. Pour le moment, les listes et préférences de cette maquette restent enregistrées uniquement sur cet appareil.</p>");
 $("#globalSearch").addEventListener("keydown",e=>{if(e.key==="Enter"){const q=e.target.value.trim();if(q){$("#story").value=q;$("#startSearch").click();runStory();}}});
 
@@ -274,7 +308,7 @@ function renderFolder(name){
  $("#deleteFolder").onclick=()=>{localStorage.setItem("matv-folders",JSON.stringify(getFolders().filter(n=>n!==name)));const m=getFolderItems();delete m[name];localStorage.setItem("matv-folder-items",JSON.stringify(m));renderLibrary()};
 }
 function escapeHtml(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
-const platformOptions=["Netflix","Prime Video","Apple TV+","Disney+","Max","Canal+","Paramount+","Arte","Molotov","YouTube"];
+const platformOptions=["Netflix","Prime Video","Apple TV+","Disney+","Max","Canal+","Paramount+","Arte","Molotov","YouTube","Tokyvideo"];
 function renderPlatforms(){
  let selected=[];try{selected=JSON.parse(localStorage.getItem("matv-platforms")||"[]")}catch{}
  showModal("Mes plateformes",'<p class="empty">Cochez les services auxquels vous êtes abonné(e). FIFOU pourra ensuite prioriser les titres inclus dans vos abonnements. Cette sélection ne connecte pas encore les comptes des plateformes.</p><div class="result-list">'+platformOptions.map(p=>'<label class="candidate" style="align-items:center"><input type="checkbox" class="platform-check" value="'+p+'" '+(selected.includes(p)?"checked":"")+' style="width:18px;height:18px"><strong>'+p+'</strong></label>').join("")+'</div><div class="actions"><button class="primary" id="savePlatforms">Enregistrer mes plateformes</button></div><p id="platformSaved" class="empty" aria-live="polite"></p>');
