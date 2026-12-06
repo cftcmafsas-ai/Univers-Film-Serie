@@ -155,14 +155,14 @@ header,.hero,.tile,.poster,.fifou-intro,.chat,.dialog,.folder-card,.library-cove
 :root{--surface-alpha:.035}
 body{background-color:transparent!important;background-image:var(--wallpaper,linear-gradient(135deg,#dceaf7,#e9e2f5,#dceef2))!important;background-position:center!important;background-size:cover!important;background-attachment:fixed!important}
 header,.hero,.tile,.poster,.fifou-intro,.chat,.dialog,.folder-card,.library-cover,.candidate,.private-space{
- background:rgba(255,255,255,.035)!important;
+ background:rgba(255,255,255,var(--surface-alpha,.04))!important;
  backdrop-filter:blur(3px)!important;-webkit-backdrop-filter:blur(3px)!important;
  border:1px solid rgba(255,255,255,.38)!important;
  box-shadow:0 0 0 1px color-mix(in srgb,var(--electric-a) 40%,transparent),0 0 15px color-mix(in srgb,var(--electric-a) 45%,transparent),0 0 28px color-mix(in srgb,var(--electric-b) 30%,transparent),inset 0 0 8px rgba(255,255,255,.07)!important
 }
-.dialog{background:rgba(255,255,255,.055)!important}
+.dialog{background:rgba(255,255,255,var(--surface-alpha,.04))!important}
 .search input,.prompt,.library-tools input,.folder-select,.secondary,.bubble{
- background:rgba(255,255,255,.045)!important;backdrop-filter:blur(3px)!important
+ background:rgba(255,255,255,var(--surface-alpha,.04))!important;backdrop-filter:blur(3px)!important
 }
 .tile,.poster,.folder-card,button,a,input{scroll-margin:24px}
 :focus-visible{outline:3px solid var(--electric-a)!important;outline-offset:5px!important;box-shadow:0 0 0 2px var(--electric-b),0 0 22px var(--electric-a)!important}
