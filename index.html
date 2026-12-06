@@ -371,6 +371,23 @@ function openPreferences(){
  };
 }
 
+function applyPreferences(){
+ const alpha=(Number(localStorage.getItem("matv-transparency")||"0")/100).toFixed(2);
+ const accent=localStorage.getItem("matv-electric")||"pinkpurple";
+ const brightness=(Number(localStorage.getItem("matv-tv-brightness")||"100")/100).toFixed(2);
+ const contrast=(Number(localStorage.getItem("matv-tv-contrast")||"100")/100).toFixed(2);
+ const saturation=(Number(localStorage.getItem("matv-tv-saturation")||"100")/100).toFixed(2);
+ const volume=Number(localStorage.getItem("matv-tv-volume")||"80")/100;
+ document.documentElement.style.setProperty("--surface-alpha",alpha);
+ document.documentElement.style.setProperty("--tv-brightness",brightness);
+ document.documentElement.style.setProperty("--tv-contrast",contrast);
+ document.documentElement.style.setProperty("--tv-saturation",saturation);
+ if(accent==="pink"){document.documentElement.style.setProperty("--electric-a","#ff62c6");document.documentElement.style.setProperty("--electric-b","#ff62c6")}
+ else if(accent==="purple"){document.documentElement.style.setProperty("--electric-a","#9b70ff");document.documentElement.style.setProperty("--electric-b","#9b70ff")}
+ else{document.documentElement.style.setProperty("--electric-a","#ff62c6");document.documentElement.style.setProperty("--electric-b","#9b70ff")}
+ document.querySelectorAll("video,audio").forEach(media=>{media.volume=volume});
+}
+
 function applyWallpaper(){
  const data=localStorage.getItem("matv-wallpaper");
  document.documentElement.style.setProperty("--wallpaper",data?'url("'+data+'")':'linear-gradient(135deg,#dceaf7,#e9e2f5,#dceef2)');
