@@ -774,7 +774,7 @@ async function uploadPersonalVideoToCloud(item,statusNode){
  if(!window.tus||!window.tus.Upload)throw new Error("Le module d’envoi sécurisé n’a pas été chargé. Rechargez l’application.");
  if(item.cloudStoragePath)return item.cloudStoragePath;
  const safeName=item.name.replace(/[^a-zA-Z0-9._-]+/g,"_").slice(-120)||"video.mp4";
- const path=tvCurrentUser.id+"/"+crypto.randomUUID()+"-"+safeName;
+ const path=tvCurrentUser.id+"/"+String(item.id||Date.now())+"-"+safeName;
  const {data:{session}}=await tvSupabase.auth.getSession();
  if(!session)throw new Error("Votre session a expiré. Reconnectez-vous.");
  await new Promise((resolve,reject)=>{
@@ -782,7 +782,7 @@ async function uploadPersonalVideoToCloud(item,statusNode){
    endpoint:"https://rewjojndpvhabidkjbsj.storage.supabase.co/storage/v1/upload/resumable",
    retryDelays:[0,3000,5000,10000,20000],
    headers:{authorization:"Bearer "+session.access_token,apikey:"sb_publishable_K2MOVgx4w6XbRAPNAoqlQQ_EIJ7vdXT"},
-   uploadDataDuringCreation:true,removeFingerprintOnSuccess:true,chunkSize:6*1024*1024,
+   uploadDataDuringCreation:true,removeFingerprintOnSuccess:true,chunkSize:6*1024*1024,fingerprint:()=>Promise.resolve("matv-"+tvCurrentUser.id+"-"+item.id),
    metadata:{bucketName:"personal-videos",objectName:path,contentType:item.type||"application/octet-stream",cacheControl:"3600"},
    onError:error=>reject(error),
    onProgress:(sent,total)=>{if(statusNode)statusNode.textContent="Envoi cloud : "+Math.round(sent/total*100)+" %";},
