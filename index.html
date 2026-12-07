@@ -767,13 +767,28 @@ function formatPersonalVideoSize(bytes){if(bytes<1024*1024)return Math.round(byt
 async function playPersonalVideo(id){
  try{
   const item=await personalVideoRequest("readonly","get",id);if(!item)return;
-  const player=$("#personalVideoPlayer");if(personalVideoObjectUrl)URL.revokeObjectURL(personalVideoObjectUrl);
-  personalVideoObjectUrl=URL.createObjectURL(item.file);player.src=personalVideoObjectUrl;player.load();
-  $("#personalPlayerTitle").textContent=item.name;$("#personalPlayerNote").textContent="Lecture depuis vos fichiers personnels sur cet appareil.";
-  player.play().catch(()=>{});
+  const player=$("#personalVideoPlayer");
+  if(personalVideoObjectUrl)URL.revokeObjectURL(personalVideoObjectUrl);
+  personalVideoObjectUrl=URL.createObjectURL(item.file);
+  player.pause();player.removeAttribute("src");player.load();
+  player.src=personalVideoObjectUrl;player.load();
+  $("#personalPlayerTitle").textContent=item.name;
+  const isAvi=/\.avi$/i.test(item.name);
+  $("#personalPlayerNote").textContent=isAvi
+   ?"Fichier AVI détecté. Ce conteneur peut utiliser un codec que votre navigateur ne sait pas décoder. Si la lecture échoue, convertissez une copie en MP4 (vidéo H.264 + audio AAC). L’original reste conservé."
+   :"Lecture depuis vos fichiers personnels sur cet appareil. La compatibilité dépend du codec vidéo et audio.";
   player.scrollIntoView({behavior:"smooth",block:"center"});
+  try{await player.play();}
+  catch(err){
+   if(err&&err.name==="NotAllowedError")$("#personalPlayerNote").textContent="Appuyez sur Lecture dans le lecteur pour démarrer la vidéo.";
+   else if(err&&err.name==="NotSupportedError")$("#personalPlayerNote").textContent="Ce format ou codec n’est pas pris en charge par le navigateur. Convertissez une copie en MP4 avec vidéo H.264 et audio AAC. Votre fichier original n’a pas été modifié.";
+  }
  }catch(err){$("#personalPlayerNote").textContent=err.message||"Impossible de lire ce fichier.";}
 }
+$("#personalVideoPlayer").addEventListener("error",()=>{
+ const note=$("#personalPlayerNote");
+ if(note)note.textContent="Lecture impossible : le navigateur ne reconnaît pas le format ou le codec de ce fichier. Pour le lire dans Mon Appli TV, convertissez une copie en MP4 (H.264 + AAC). Le fichier AVI original reste dans votre vidéothèque.";
+});
 $("#personalVideoFiles").addEventListener("change",async e=>{
  const files=[...e.target.files||[]];if(!files.length)return;
  const status=$("#personalFilesStatus");status.textContent="Ajout de "+files.length+" fichier(s)…";
