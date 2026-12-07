@@ -629,23 +629,63 @@ async function runDiscoveryYoutubeSearch(){
   });
  }catch(err){box.innerHTML='<p class="empty">Recherche impossible : '+escapeHtml(err.message||"erreur inconnue")+'</p>';}
 }
+function parseFifouVideoCommand(raw){
+ const text=raw.trim();
+ const wantsSave=/(ajoute|ajouter|enregistre|enregistrer|mets|mettre).*(playlist|appli|application)|(playlist|appli|application).*(ajoute|ajouter|enregistre|enregistrer)/i.test(text);
+ let query=text
+  .replace(/^(fifou[,: ]*)/i,"")
+  .replace(/^(cherche[- ]moi|recherche[- ]moi|cherche|recherche|trouve[- ]moi|trouve)\s+/i,"")
+  .replace(/\s+(sur\s+)?(youtube|you ?tube|toky\s*video|tokyvideo)(\s+ou\s+(youtube|you ?tube|toky\s*video|tokyvideo))?/ig," ")
+  .replace(/[,;]?(\s*)(copie[- ]moi|copie|récupère[- ]moi|récupère)\s+(le\s+)?lien.*/i,"")
+  .replace(/[,;]?\s*(et\s+)?(ajoute[- ]moi|ajoute|ajouter|enregistre[- ]moi|enregistre|mets[- ]moi|mets)\s+(le|la|ça|cela)?\s*(à|dans|sur)?\s*(ma\s+)?(playlist|appli|application).*/i,"")
+  .replace(/\s+/g," ").replace(/^[\s,:-]+|[\s,:-]+$/g,"").trim();
+ return {query:query||text,wantsSave};
+}
+function fifouTitleMatch(query,title){
+ const norm=s=>(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+ const q=norm(query),t=norm(title);
+ if(!q||!t)return 0;
+ if(t===q)return 1;
+ if(t.startsWith(q+" ")||t.includes(" "+q+" ")||t.includes(q))return .92;
+ if(q.includes(t)&&t.length>=5)return .88;
+ const words=q.split(" ").filter(w=>w.length>2),hits=words.filter(w=>t.includes(w)).length;
+ return words.length?hits/words.length:0;
+}
+async function copyFifouVideoLink(url,button){
+ try{
+  if(navigator.clipboard&&window.isSecureContext)await navigator.clipboard.writeText(url);
+  else{const area=document.createElement("textarea");area.value=url;area.style.position="fixed";area.style.opacity="0";document.body.appendChild(area);area.select();const ok=document.execCommand("copy");area.remove();if(!ok)throw new Error("Copie non autorisée par le navigateur");}
+  const old=button.textContent;button.textContent="✓ Lien copié";setTimeout(()=>button.textContent=old,1800);
+ }catch(e){button.textContent="Copie indisponible";setTimeout(()=>button.textContent="Copier le lien",1800);}
+}
 async function runStory(){
- const q=$("#story").value.trim();if(!q){$("#story").focus();return;}
- $("#chatResults").innerHTML='<div class="bubble user">'+escapeHtml(q)+'</div><div class="bubble">FIFOU recherche séparément sur YouTube et Tokyvideo, puis dans le catalogue cinéma.</div><p class="empty">Recherche en cours…</p>';
+ const raw=$("#story").value.trim();if(!raw){$("#story").focus();return;}
+ const command=parseFifouVideoCommand(raw),q=command.query;
+ $("#chatResults").innerHTML='<div class="bubble user">'+escapeHtml(raw)+'</div><div class="bubble">Je recherche « '+escapeHtml(q)+' » sur YouTube et Tokyvideo, puis dans le catalogue cinéma.</div><p class="empty">Recherche en cours…</p>';
  const tasks=await Promise.allSettled([searchFifouVideos(q),searchFilmCatalog(q)]);
  const videoData=tasks[0].status==="fulfilled"?tasks[0].value:{};
- const youtube=videoData.youtube||[];
- const toky=videoData.tokyvideo||[];
+ const youtube=videoData.youtube||[],toky=videoData.tokyvideo||[];
  const films=tasks[1].status==="fulfilled"?tasks[1].value:[];
- activeVideoResults=youtube;
- if(films.length)drawTitles(films);
- const yt=youtube.length?'<h3>Vidéos YouTube</h3><div class="result-list">'+youtube.map((v,i)=>'<div class="candidate"><button type="button" data-video-result="'+i+'" style="flex:1;display:flex;align-items:center;gap:12px;text-align:left;background:transparent;border:0;color:inherit;min-width:0"><span class="miniart">'+(v.thumbnail?'<img src="'+escapeHtml(v.thumbnail)+'" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:10px">':"▶")+'</span><span><strong>'+escapeHtml(v.title)+'</strong><small>'+escapeHtml(v.channel||"YouTube")+'</small><span>'+escapeHtml((v.description||"").slice(0,180))+'</span></span><span>▶ Lire</span></button><button type="button" class="secondary" data-save-youtube="'+i+'">＋ Ajouter à ma playlist</button></div>').join("")+'</div>':'<p class="empty">'+escapeHtml(videoData.youtube_error||(videoData.youtube_setup_required?"La clé API YouTube doit être ajoutée dans Supabase.":"Aucune vidéo YouTube trouvée."))+'</p>';
- const tk=toky.length?'<h3>Vidéos Tokyvideo</h3><div class="result-list">'+toky.map((v,i)=>'<div class="candidate"><span class="miniart">'+(v.thumbnail?'<img src="'+escapeHtml(v.thumbnail)+'" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:10px">':"▶")+'</span><span><strong>'+escapeHtml(v.title)+'</strong><small>Tokyvideo</small><span>'+escapeHtml((v.description||"").slice(0,160))+'</span><a href="'+escapeHtml(v.url)+'" target="_blank" rel="noopener">Ouvrir sur Tokyvideo ↗</a></span><button type="button" class="secondary" data-save-toky="'+i+'">＋ Ajouter à ma playlist</button></div>').join("")+'</div>':'<p class="empty">'+escapeHtml(videoData.tokyvideo_error||"Aucun résultat Tokyvideo exploitable pour cette recherche.")+' <a href="https://www.google.com/search?q='+encodeURIComponent('site:tokyvideo.com/video '+q)+'" target="_blank" rel="noopener">Essayer la recherche web ↗</a></p>';
+ activeVideoResults=youtube;if(films.length)drawTitles(films);
+ let autoSaved=null;
+ if(command.wantsSave){
+  const candidates=[...youtube.map(v=>({...v,source:"youtube"})),...toky.map(v=>({...v,source:"tokyvideo"}))]
+   .map(v=>({...v,match:fifouTitleMatch(q,v.title)})).sort((a,b)=>b.match-a.match);
+  if(candidates.length&&candidates[0].match>=.88){
+   const chosen=candidates[0],added=saveOnlineVideo(chosen);
+   autoSaved={...chosen,added};
+  }
+ }
+ const yt=youtube.length?'<h3>Vidéos YouTube</h3><div class="result-list">'+youtube.map((v,i)=>'<div class="candidate"><button type="button" data-video-result="'+i+'" style="flex:1;display:flex;align-items:center;gap:12px;text-align:left;background:transparent;border:0;color:inherit;min-width:0"><span class="miniart">'+(v.thumbnail?'<img src="'+escapeHtml(v.thumbnail)+'" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:10px">':"▶")+'</span><span><strong>'+escapeHtml(v.title)+'</strong><small>'+escapeHtml(v.channel||"YouTube")+'</small><span>'+escapeHtml((v.description||"").slice(0,180))+'</span></span><span>▶ Lire</span></button><button type="button" class="secondary" data-copy-youtube="'+i+'">Copier le lien</button><button type="button" class="secondary" data-save-youtube="'+i+'">＋ Ajouter à ma playlist</button></div>').join("")+'</div>':'<p class="empty">'+escapeHtml(videoData.youtube_error||(videoData.youtube_setup_required?"La clé API YouTube doit être ajoutée dans Supabase.":"Aucune vidéo YouTube trouvée."))+'</p>';
+ const tk=toky.length?'<h3>Vidéos Tokyvideo</h3><div class="result-list">'+toky.map((v,i)=>'<div class="candidate"><span class="miniart">'+(v.thumbnail?'<img src="'+escapeHtml(v.thumbnail)+'" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:10px">':"▶")+'</span><span><strong>'+escapeHtml(v.title)+'</strong><small>Tokyvideo</small><span>'+escapeHtml((v.description||"").slice(0,160))+'</span><a href="'+escapeHtml(v.url)+'" target="_blank" rel="noopener">Ouvrir sur Tokyvideo ↗</a></span><button type="button" class="secondary" data-copy-toky="'+i+'">Copier le lien</button><button type="button" class="secondary" data-save-toky="'+i+'">＋ Ajouter à ma playlist</button></div>').join("")+'</div>':'<p class="empty">'+escapeHtml(videoData.tokyvideo_error||"Aucun résultat Tokyvideo exploitable pour cette recherche.")+' <a href="https://www.google.com/search?q='+encodeURIComponent('site:tokyvideo.com/video '+q)+'" target="_blank" rel="noopener">Essayer la recherche web ↗</a></p>';
  const movieHtml=films.length?'<h3>Films et séries correspondants</h3><div class="result-list">'+films.slice(0,8).map((x,i)=>'<button class="candidate" data-title="'+i+'" style="width:100%;text-align:left"><span class="miniart">'+(x.image?'<img src="'+escapeHtml(x.image)+'" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:10px">':"")+'</span><span><strong>'+escapeHtml(x.title)+'</strong><small>'+escapeHtml(x.kind)+(x.year?" · "+escapeHtml(x.year):"")+'</small><span>'+escapeHtml(x.desc.slice(0,150))+'</span></span></button>').join("")+'</div>':'<p class="empty">'+(tasks[1].status==="rejected"?escapeHtml(tasks[1].reason?.message||"Catalogue cinéma indisponible."):"Aucun film ou série correspondant dans le catalogue.")+'</p>';
- $("#chatResults").innerHTML='<div class="bubble">Voici les résultats de FIFOU pour « '+escapeHtml(q)+' ».</div><div class="actions"><button type="button" class="secondary" id="openOnlinePlaylist">♫ Ma playlist ('+getOnlinePlaylist().length+')</button></div>'+yt+tk+movieHtml;
+ const savedHtml=autoSaved?'<div class="bubble">✓ '+(autoSaved.added?"J’ai ajouté":"Ce titre est déjà présent dans")+' <strong>'+escapeHtml(autoSaved.title)+'</strong> ('+escapeHtml(autoSaved.source==="youtube"?"YouTube":"Tokyvideo")+') '+(autoSaved.added?"à ta playlist.":"ta playlist.")+'<br><a href="'+escapeHtml(autoSaved.url)+'" target="_blank" rel="noopener">Ouvrir le lien ↗</a></div>':(command.wantsSave?'<div class="bubble">Je n’ai pas ajouté de résultat automatiquement : aucun titre ne correspondait assez précisément. Choisis le bon résultat avec « Ajouter à ma playlist » pour éviter d’enregistrer le mauvais film.</div>':'');
+ $("#chatResults").innerHTML='<div class="bubble">Voici les résultats de FIFOU pour « '+escapeHtml(q)+' ».</div>'+savedHtml+'<div class="actions"><button type="button" class="secondary" id="openOnlinePlaylist">♫ Ma playlist ('+getOnlinePlaylist().length+')</button></div>'+yt+tk+movieHtml;
  $("#openOnlinePlaylist").onclick=showOnlinePlaylist;
- document.querySelectorAll("[data-save-youtube]").forEach(b=>b.onclick=()=>{const v=youtube[Number(b.dataset.saveYoutube)];if(!v)return;const added=saveOnlineVideo(v);b.textContent=added?"✓ Ajoutée à la playlist":"✓ Déjà dans la playlist";b.disabled=true;});
- document.querySelectorAll("[data-save-toky]").forEach(b=>b.onclick=()=>{const v=toky[Number(b.dataset.saveToky)];if(!v)return;const added=saveOnlineVideo(v);b.textContent=added?"✓ Ajoutée à la playlist":"✓ Déjà dans la playlist";b.disabled=true;});
+ document.querySelectorAll("[data-copy-youtube]").forEach(b=>b.onclick=()=>{const v=youtube[Number(b.dataset.copyYoutube)];if(v)copyFifouVideoLink(v.url,b);});
+ document.querySelectorAll("[data-copy-toky]").forEach(b=>b.onclick=()=>{const v=toky[Number(b.dataset.copyToky)];if(v)copyFifouVideoLink(v.url,b);});
+ document.querySelectorAll("[data-save-youtube]").forEach(b=>b.onclick=()=>{const v=youtube[Number(b.dataset.saveYoutube)];if(!v)return;const added=saveOnlineVideo({...v,source:"youtube"});b.textContent=added?"✓ Ajoutée à la playlist":"✓ Déjà dans la playlist";b.disabled=true;});
+ document.querySelectorAll("[data-save-toky]").forEach(b=>b.onclick=()=>{const v=toky[Number(b.dataset.saveToky)];if(!v)return;const added=saveOnlineVideo({...v,source:"tokyvideo"});b.textContent=added?"✓ Ajoutée à la playlist":"✓ Déjà dans la playlist";b.disabled=true;});
 }
 $("#discoveryYoutubeSearch").addEventListener("click",runDiscoveryYoutubeSearch);
 $("#discoveryYoutubeQuery").addEventListener("keydown",e=>{if(e.key==="Enter")runDiscoveryYoutubeSearch();});
