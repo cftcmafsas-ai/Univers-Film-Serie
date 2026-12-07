@@ -394,12 +394,12 @@ html,body,.shell,#app,main,section,footer{background-color:transparent!important
  <p class="empty" id="personalStorageDiagnostic" aria-live="polite">Vérification du stockage local…</p></div>
  <div class="personal-series-tools">
   <h3>Mes dossiers et séries</h3>
-  <div class="library-tools"><input id="personalNewFolder" placeholder="Nom du dossier (ex. Séries, Films…)"><button class="secondary" id="personalCreateFolder" type="button">＋ Créer le dossier</button></div>
+  <div class="library-tools"><input id="personalNewFolder" placeholder="Nom de la série ou du dossier (ex. The Walking Dead)"><button class="secondary" id="personalCreateFolder" type="button">＋ Créer le dossier de série</button></div>
   <label class="empty" for="personalTargetFolder">Dossier de destination pour les prochains fichiers</label>
   <select id="personalTargetFolder" class="folder-select"><option value="">Classement automatique par série</option></select>
   <div id="personalFolderList" class="personal-folder-list"></div>
  </div>
- <div class="personal-player"><h3 id="personalPlayerTitle">Lecteur de mes fichiers</h3><video id="personalVideoPlayer" controls playsinline preload="metadata"></video><p class="empty" id="personalPlayerNote">Choisissez un épisode dans votre espace personnel pour le lire ici.</p><div id="personalConvertActions" class="library-tools" hidden><button type="button" class="primary" id="personalConvertButton">Convertir une copie en MP4</button><button type="button" class="secondary" id="personalCancelConvert" hidden>Annuler</button><progress id="personalConvertProgress" max="100" value="0" style="width:100%;display:none"></progress><p class="empty" id="personalConvertStatus" aria-live="polite"></p></div><p class="empty" id="personalNextNote">La lecture de l’épisode suivant sera automatique lorsqu’il est disponible.</p></div>
+ <div class="personal-player"><h3 id="personalPlayerTitle">Lecteur de mes fichiers</h3><video id="personalVideoPlayer" controls playsinline preload="metadata" x-webkit-airplay="allow" disableRemotePlayback="false"></video><div class="library-tools"><button type="button" class="secondary" id="personalAirPlayButton">⌁ Envoyer vers Apple TV (AirPlay)</button><p class="empty" id="personalAirPlayStatus" aria-live="polite">Disponible avec Safari et un appareil AirPlay sur le même réseau Wi-Fi.</p></div><p class="empty" id="personalPlayerNote">Choisissez un épisode dans votre espace personnel pour le lire ici.</p><div id="personalConvertActions" class="library-tools" hidden><button type="button" class="primary" id="personalConvertButton">Convertir une copie en MP4</button><button type="button" class="secondary" id="personalCancelConvert" hidden>Annuler</button><progress id="personalConvertProgress" max="100" value="0" style="width:100%;display:none"></progress><p class="empty" id="personalConvertStatus" aria-live="polite"></p></div><p class="empty" id="personalNextNote">La lecture de l’épisode suivant sera automatique lorsqu’il est disponible.</p></div>
  <h3>Ma vidéothèque personnelle</h3><div id="personalVideoList" class="personal-video-list"><p class="empty">Aucun fichier ajouté pour le moment.</p></div>
 </div></section>
 <section id="video" aria-label="Vidéo et découverte">
@@ -867,11 +867,24 @@ async function playPersonalVideo(id){
   try{await player.play();}catch(err){if(err&&err.name==="NotAllowedError")$("#personalPlayerNote").textContent="Appuyez sur Lecture dans le lecteur.";else if(err&&err.name==="NotSupportedError")$("#personalPlayerNote").textContent="Codec non pris en charge. Convertissez une copie en MP4 H.264/AAC ; l’original est conservé.";}
  }catch(err){$("#personalPlayerNote").textContent=err.message||"Impossible de lire ce fichier.";}
 }
+$("#personalAirPlayButton").onclick=()=>{
+ const player=$("#personalVideoPlayer"),status=$("#personalAirPlayStatus");
+ if(!player||!player.src){status.textContent="Choisissez d’abord une vidéo dans votre vidéothèque.";return;}
+ if(typeof player.webkitShowPlaybackTargetPicker==="function"){
+  try{player.webkitShowPlaybackTargetPicker();status.textContent="Sélectionnez votre Apple TV dans le menu AirPlay. Si la lecture s’interrompt, ce navigateur ne parvient pas à transmettre ce fichier local directement.";}
+  catch(err){status.textContent="AirPlay n’a pas pu démarrer : "+(err.message||"fonction indisponible")+". Vérifiez que Safari et l’Apple TV sont sur le même Wi-Fi.";}
+ }else{
+  status.textContent="Ce navigateur ne propose pas le sélecteur AirPlay. Ouvrez Mon Appli TV dans Safari sur un appareil Apple compatible, avec l’Apple TV sur le même réseau Wi-Fi.";
+ }
+};
 $("#personalCreateFolder").onclick=()=>{
  const input=$("#personalNewFolder"),name=input.value.trim();
- if(!name)return;
- const folders=getPersonalFolders();if(!folders.some(n=>n.toLocaleLowerCase("fr")===name.toLocaleLowerCase("fr")))folders.push(name);
- savePersonalFolders(folders);input.value="";refreshPersonalFolderControls();renderPersonalVideos();
+ if(!name){input.focus();return;}
+ const folders=getPersonalFolders();let folder=folders.find(n=>n.toLocaleLowerCase("fr")===name.toLocaleLowerCase("fr"));
+ if(!folder){folders.push(name);folder=name;savePersonalFolders(folders);}
+ input.value="";refreshPersonalFolderControls();$("#personalTargetFolder").value=folder;
+ $("#personalFilesStatus").textContent="Dossier « "+folder+" » créé et sélectionné. Choisissez maintenant les épisodes à y ranger.";
+ renderPersonalVideos();
 };
 $("#personalFolderList").addEventListener("click",e=>{
  const b=e.target.closest("[data-personal-folder]");if(!b)return;
