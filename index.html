@@ -520,10 +520,10 @@ tvSupabase.auth.getSession().then(async({data})=>{
  $("#profile").title=tvCurrentUser?"Compte connecté":"Mon compte";
  if(tvCurrentUser){await tvLoadSnapshot();if(typeof renderPersonalVideos==="function")await renderPersonalVideos();}
 });
-tvSupabase.auth.onAuthStateChange(async(_event,session)=>{
+tvSupabase.auth.onAuthStateChange((_event,session)=>{
  tvCurrentUser=session?.user||null;
  $("#profile").title=tvCurrentUser?"Compte connecté":"Mon compte";
- if(tvCurrentUser&&typeof renderPersonalVideos==="function")await renderPersonalVideos();
+ if(tvCurrentUser&&typeof renderPersonalVideos==="function")setTimeout(()=>renderPersonalVideos(),0);
 });
 
 </script>
