@@ -835,7 +835,7 @@ $("#personalVideoPlayer").addEventListener("ended",async()=>{
  const next=same.find(x=>(x.season??0)>(current.season??0)||((x.season??0)===(current.season??0)&&(x.episode??0)>(current.episode??0)));
  if(next){$("#personalNextNote").textContent="Épisode suivant : "+next.name+" · lancement automatique…";await playPersonalVideo(next.id);}
  else $("#personalNextNote").textContent="Fin de la série ou de la sélection. Aucun épisode suivant n’a été trouvé dans ce dossier.";
-}
+});
 $("#personalVideoPlayer").addEventListener("error",()=>{
  const note=$("#personalPlayerNote");
  if(note)note.textContent="Lecture impossible : le navigateur ne reconnaît pas le format ou le codec de ce fichier. Pour le lire dans Mon Appli TV, convertissez une copie en MP4 (H.264 + AAC). Le fichier AVI original reste dans votre vidéothèque.";
