@@ -518,11 +518,12 @@ $("#profile").onclick=openTvAccount;
 tvSupabase.auth.getSession().then(async({data})=>{
  tvCurrentUser=data.session?.user||null;
  $("#profile").title=tvCurrentUser?"Compte connecté":"Mon compte";
- if(tvCurrentUser)await tvLoadSnapshot();
+ if(tvCurrentUser){await tvLoadSnapshot();if(typeof renderPersonalVideos==="function")await renderPersonalVideos();}
 });
-tvSupabase.auth.onAuthStateChange((_event,session)=>{
+tvSupabase.auth.onAuthStateChange(async(_event,session)=>{
  tvCurrentUser=session?.user||null;
  $("#profile").title=tvCurrentUser?"Compte connecté":"Mon compte";
+ if(tvCurrentUser&&typeof renderPersonalVideos==="function")await renderPersonalVideos();
 });
 
 </script>
@@ -847,6 +848,7 @@ async function renderPersonalVideos(){
   }
   refreshPersonalFolderControls();
   if(!files.length){list.innerHTML='<p class="empty">Aucun fichier ajouté. Sélectionnez vos vidéos pour commencer.</p>';return;}
+  savePersonalFolders(getPersonalFolders());
   const folders=getPersonalFolders(),groups={};
   let normalizedChanged=false;
   for(const f of files){if(f.folderName){const canonical=canonicalFolderName(f.folderName,folders);if(canonical!==f.folderName){f.folderName=canonical;await personalVideoRequest("readwrite","update",f);normalizedChanged=true;}}const folder=f.folderName||"Sans dossier";(groups[folder]=groups[folder]||[]).push(f);}
@@ -858,7 +860,7 @@ async function renderPersonalVideos(){
   }).join("");
   list.querySelectorAll("[data-personal-play]").forEach(b=>b.onclick=()=>playPersonalVideo(Number(b.dataset.personalPlay)));
   list.querySelectorAll("[data-personal-delete]").forEach(b=>b.onclick=async()=>{if(!confirm("Retirer ce fichier de votre vidéothèque personnelle ?"))return;await personalVideoRequest("readwrite","delete",Number(b.dataset.personalDelete));renderPersonalVideos();});
-  list.querySelectorAll("[data-personal-move-confirm]").forEach(b=>b.onclick=async()=>{const id=Number(b.dataset.personalMoveConfirm),select=list.querySelector('[data-personal-move="'+id+'"]');if(!select||!select.value){alert("Choisissez d’abord un dossier de destination.");return;}const item=await personalVideoRequest("readonly","get",id);if(!item)return;item.folderName=canonicalFolderName(select.value);await personalVideoRequest("readwrite","update",item);renderPersonalVideos();});
+  list.querySelectorAll("[data-personal-move-confirm]").forEach(b=>b.onclick=async()=>{const id=Number(b.dataset.personalMoveConfirm),select=list.querySelector('[data-personal-move="'+id+'"]');if(!select||!select.value){alert("Choisissez d’abord un dossier de destination.");return;}const item=await personalVideoRequest("readonly","get",id);if(!item)return;item.folderName=canonicalFolderName(select.value);await personalVideoRequest("readwrite","update",item);if(item.cloudStoragePath&&tvCurrentUser){const {error}=await tvSupabase.from("personal_videos").update({folder_name:item.folderName,series:item.series||null,season:item.season??null,episode:item.episode??null,episode_label:item.episodeLabel||null,updated_at:new Date().toISOString()}).eq("storage_path",item.cloudStoragePath);if(error)alert("Dossier déplacé sur cet appareil, mais synchronisation cloud impossible : "+error.message);}renderPersonalVideos();});
   list.querySelectorAll("[data-personal-cloud-upload]").forEach(b=>b.onclick=async()=>{const id=Number(b.dataset.personalCloudUpload),item=await personalVideoRequest("readonly","get",id);if(!item)return;b.disabled=true;const row=b.closest(".personal-video-card"),note=row.querySelector(".personal-video-meta small");try{await uploadPersonalVideoToCloud(item,note);b.textContent="☁ Dans le cloud";}catch(error){note.textContent="Échec cloud : "+(error.message||error);}finally{b.disabled=false;}});
  }catch(err){const diagnostic=$("#personalStorageDiagnostic");if(diagnostic)diagnostic.textContent="Diagnostic du stockage : échec d’ouverture de la vidéothèque ("+(err.message||"erreur inconnue")+"). Aucune donnée n’a été supprimée.";list.innerHTML='<p class="empty">'+escapeHtml(err.message||"Impossible de charger vos fichiers.")+'</p>';}
 }
@@ -866,7 +868,7 @@ function formatPersonalVideoSize(bytes){if(bytes<1024*1024)return Math.round(byt
 let personalCurrentVideoId=null,personalCurrentItem=null,personalFFmpeg=null,personalFFmpegLoading=null,personalConvertCancelled=false;
 function refreshPersonalConvertControls(item){
  const panel=$("#personalConvertActions"),button=$("#personalConvertButton");if(!panel||!button)return;
- const eligible=!!item&&!/\.mp4$/i.test(item.name);panel.hidden=!eligible;button.disabled=false;
+ const eligible=!!item&&!item.cloudOnly&&!!item.file&&!/\.mp4$/i.test(item.name);panel.hidden=!eligible;button.disabled=false;
  $("#personalConvertStatus").textContent=eligible?"Conversion locale sur cet appareil. Le fichier original sera conservé.":"";
  $("#personalConvertProgress").style.display="none";$("#personalConvertProgress").value=0;$("#personalCancelConvert").hidden=true;
 }
@@ -1007,7 +1009,8 @@ $("#personalVideoFiles").addEventListener("change",async e=>{
   try{
    const parsed=parseEpisodeName(file.name);
    let folderName=$("#personalTargetFolder").value||"";
-   if(!folderName&&parsed.series)folderName=parsed.series;
+   if(!folderName&&parsed.series)folderName=canonicalFolderName(parsed.series);
+   if(folderName)folderName=canonicalFolderName(folderName);
    let series=parsed.series,season=parsed.season,episode=parsed.episode,episodeLabel=parsed.label;
    if(folderName&&!series){const ep=file.name.match(/(?:episode|ep|e)\\s*0*(\\d+)/i);if(ep){series=folderName;season=1;episode=Number(ep[1]);episodeLabel="S01 · Épisode "+String(episode).padStart(2,"0");}}
    if(folderName){const folders=getPersonalFolders();if(!folders.includes(folderName)){folders.push(folderName);savePersonalFolders(folders);}}
