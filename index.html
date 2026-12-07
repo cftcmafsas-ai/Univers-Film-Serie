@@ -784,6 +784,13 @@ async function renderPersonalVideos(){
  const list=$("#personalVideoList");if(!list)return;
  try{
   const files=await personalVideoRequest("readonly","all");
+  let migrated=false;
+  for(const f of files){
+   if(!f.episodeLabel||f.season===undefined){
+    const parsed=parseEpisodeName(f.name);
+    if(parsed.series){f.series=parsed.series;f.season=parsed.season;f.episode=parsed.episode;f.episodeLabel=parsed.label;f.folderName=f.folderName||parsed.series;const known=getPersonalFolders();if(!known.includes(f.folderName)){known.push(f.folderName);savePersonalFolders(known);}await personalVideoRequest("readwrite","update",f);migrated=true;}
+   }
+  }
   refreshPersonalFolderControls();
   if(!files.length){list.innerHTML='<p class="empty">Aucun fichier ajouté. Sélectionnez vos vidéos pour commencer.</p>';return;}
   const folders=getPersonalFolders(),groups={};
@@ -849,8 +856,11 @@ $("#personalVideoFiles").addEventListener("change",async e=>{
   try{
    const parsed=parseEpisodeName(file.name);
    let folderName=$("#personalTargetFolder").value||"";
-   if(!folderName&&parsed.series){folderName=parsed.series;const folders=getPersonalFolders();if(!folders.includes(folderName)){folders.push(folderName);savePersonalFolders(folders);}}
-   await personalVideoRequest("readwrite","add",{name:file.name,size:file.size,type:file.type,createdAt:Date.now(),file,folderName,series:parsed.series,season:parsed.season,episode:parsed.episode,episodeLabel:parsed.label});added++;
+   if(!folderName&&parsed.series)folderName=parsed.series;
+   let series=parsed.series,season=parsed.season,episode=parsed.episode,episodeLabel=parsed.label;
+   if(folderName&&!series){const ep=file.name.match(/(?:episode|ep|e)\\s*0*(\\d+)/i);if(ep){series=folderName;season=1;episode=Number(ep[1]);episodeLabel="S01 · Épisode "+String(episode).padStart(2,"0");}}
+   if(folderName){const folders=getPersonalFolders();if(!folders.includes(folderName)){folders.push(folderName);savePersonalFolders(folders);}}
+   await personalVideoRequest("readwrite","add",{name:file.name,size:file.size,type:file.type,createdAt:Date.now(),file,folderName,series,season,episode,episodeLabel});added++;
   }
   catch(err){failed.push(file.name+" : "+(err.message||"stockage indisponible"));}
  }
