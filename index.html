@@ -975,8 +975,8 @@ $("#personalAirPlayButton").onclick=async()=>{
 $("#personalCreateFolder").onclick=()=>{
  const input=$("#personalNewFolder"),name=input.value.trim();
  if(!name){input.focus();return;}
- const folders=getPersonalFolders();let folder=folders.find(n=>n.toLocaleLowerCase("fr")===name.toLocaleLowerCase("fr"));
- if(!folder){folders.push(name);folder=name;savePersonalFolders(folders);}
+ const folders=getPersonalFolders();let folder=folders.find(n=>normalizeFolderKey(n)===normalizeFolderKey(name));
+ if(!folder){folders.push(name);savePersonalFolders(folders);folder=canonicalFolderName(name);}
  input.value="";refreshPersonalFolderControls();$("#personalTargetFolder").value=folder;
  $("#personalFilesStatus").textContent="Dossier « "+folder+" » créé et sélectionné. Choisissez maintenant les épisodes à y ranger.";
  renderPersonalVideos();
