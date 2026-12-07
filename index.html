@@ -768,10 +768,10 @@ async function personalVideoRequest(mode,action,value){
 function getPersonalFolders(){try{return JSON.parse(localStorage.getItem("matv-video-folders")||"[]")}catch{return []}}
 function savePersonalFolders(items){localStorage.setItem("matv-video-folders",JSON.stringify([...new Set(items.filter(Boolean))]))}
 function parseEpisodeName(filename){
- const base=filename.replace(/\\.[^.]+$/,"").replace(/[._]+/g," ").trim();
- let m=base.match(/^(.*?)\\s*[\\[(]?S(\\d{1,2})\\s*E(\\d{1,3})[\\])]?(.*)$/i);
+ const base=filename.replace(/\.[^.]+$/,"").replace(/[._]+/g," ").trim();
+ let m=base.match(/^(.*?)\s*S(\d{1,2})\s*E(\d{1,3})(?:\s|$)/i);
  if(m)return {series:(m[1]||"").replace(/[ ._-]+$/,"").trim()||base,season:Number(m[2]),episode:Number(m[3]),label:"S"+String(Number(m[2])).padStart(2,"0")+" · Épisode "+String(Number(m[3])).padStart(2,"0")};
- m=base.match(/^(.*?)\\s*(\\d{1,2})x(\\d{1,3})(?:\\s|$)/i);
+ m=base.match(/^(.*?)\s*(\d{1,2})x(\d{1,3})(?:\s|$)/i);
  if(m)return {series:(m[1]||"").replace(/[ ._-]+$/,"").trim()||base,season:Number(m[2]),episode:Number(m[3]),label:"S"+String(Number(m[2])).padStart(2,"0")+" · Épisode "+String(Number(m[3])).padStart(2,"0")};
  return {series:"",season:null,episode:null,label:"Vidéo"};
 }
