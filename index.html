@@ -838,7 +838,7 @@ async function renderPersonalVideos(){
    }
   }
   const diagnostic=$("#personalStorageDiagnostic");
-  if(diagnostic)diagnostic.textContent="Diagnostic local : "+files.length+" vidéo(s) trouvée(s) · base "+db.name+" · version "+db.version+" · stockage de cette adresse uniquement.";
+  if(diagnostic)diagnostic.textContent="Diagnostic : "+files.length+" vidéo(s) · "+(tvCurrentUser?"cloud privé synchronisé et stockage local":"stockage local uniquement — connectez-vous pour synchroniser le cloud")+" · base "+db.name+" v"+db.version+".";
   let migrated=false;
   for(const f of files){
    if(!f.episodeLabel||f.season===undefined){
