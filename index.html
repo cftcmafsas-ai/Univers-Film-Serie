@@ -399,7 +399,7 @@ html,body,.shell,#app,main,section,footer{background-color:transparent!important
   <select id="personalTargetFolder" class="folder-select"><option value="">Classement automatique par série</option></select>
   <div id="personalFolderList" class="personal-folder-list"></div>
  </div>
- <div class="personal-player"><h3 id="personalPlayerTitle">Lecteur de mes fichiers</h3><video id="personalVideoPlayer" controls playsinline preload="metadata"></video><p class="empty" id="personalPlayerNote">Choisissez un épisode dans votre espace personnel pour le lire ici.</p><p class="empty" id="personalNextNote">La lecture de l’épisode suivant sera automatique lorsqu’il est disponible.</p></div>
+ <div class="personal-player"><h3 id="personalPlayerTitle">Lecteur de mes fichiers</h3><video id="personalVideoPlayer" controls playsinline preload="metadata"></video><p class="empty" id="personalPlayerNote">Choisissez un épisode dans votre espace personnel pour le lire ici.</p><div id="personalConvertActions" class="library-tools" hidden><button type="button" class="primary" id="personalConvertButton">Convertir une copie en MP4</button><button type="button" class="secondary" id="personalCancelConvert" hidden>Annuler</button><progress id="personalConvertProgress" max="100" value="0" style="width:100%;display:none"></progress><p class="empty" id="personalConvertStatus" aria-live="polite"></p></div><p class="empty" id="personalNextNote">La lecture de l’épisode suivant sera automatique lorsqu’il est disponible.</p></div>
  <h3>Ma vidéothèque personnelle</h3><div id="personalVideoList" class="personal-video-list"><p class="empty">Aucun fichier ajouté pour le moment.</p></div>
 </div></section>
 <section id="video" aria-label="Vidéo et découverte">
@@ -810,18 +810,59 @@ async function renderPersonalVideos(){
  }catch(err){const diagnostic=$("#personalStorageDiagnostic");if(diagnostic)diagnostic.textContent="Diagnostic du stockage : échec d’ouverture de la vidéothèque ("+(err.message||"erreur inconnue")+"). Aucune donnée n’a été supprimée.";list.innerHTML='<p class="empty">'+escapeHtml(err.message||"Impossible de charger vos fichiers.")+'</p>';}
 }
 function formatPersonalVideoSize(bytes){if(bytes<1024*1024)return Math.round(bytes/1024)+" Ko";return (bytes/(1024*1024)).toFixed(1)+" Mo";}
-let personalCurrentVideoId=null;
+let personalCurrentVideoId=null,personalCurrentItem=null,personalFFmpeg=null,personalFFmpegLoading=null,personalConvertCancelled=false;
+function refreshPersonalConvertControls(item){
+ const panel=$("#personalConvertActions"),button=$("#personalConvertButton");if(!panel||!button)return;
+ const eligible=!!item&&!/\.mp4$/i.test(item.name);panel.hidden=!eligible;button.disabled=false;
+ $("#personalConvertStatus").textContent=eligible?"Conversion locale sur cet appareil. Le fichier original sera conservé.":"";
+ $("#personalConvertProgress").style.display="none";$("#personalConvertProgress").value=0;$("#personalCancelConvert").hidden=true;
+}
+async function loadPersonalFFmpeg(){
+ if(personalFFmpeg)return personalFFmpeg;if(personalFFmpegLoading)return personalFFmpegLoading;
+ personalFFmpegLoading=(async()=>{
+  const {FFmpeg}=await import("https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js");
+  const {toBlobURL}=await import("https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.2/dist/esm/index.js");
+  const ffmpeg=new FFmpeg(),base="https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd";
+  const coreURL=await toBlobURL(base+"/ffmpeg-core.js","text/javascript"),wasmURL=await toBlobURL(base+"/ffmpeg-core.wasm","application/wasm");
+  await ffmpeg.load({coreURL,wasmURL});personalFFmpeg=ffmpeg;return ffmpeg;
+ })();
+ try{return await personalFFmpegLoading;}finally{personalFFmpegLoading=null;}
+}
+async function convertCurrentPersonalVideo(){
+ const item=personalCurrentItem;if(!item)return;
+ const status=$("#personalConvertStatus"),button=$("#personalConvertButton"),cancel=$("#personalCancelConvert"),progress=$("#personalConvertProgress");
+ if(item.size>700*1024*1024){status.textContent="Fichier supérieur à 700 Mo : la conversion dans le navigateur risque de manquer de mémoire sur un téléphone ou téléviseur. L’original est conservé.";return;}
+ personalConvertCancelled=false;button.disabled=true;cancel.hidden=false;progress.style.display="block";progress.value=0;
+ status.textContent="Chargement du moteur de conversion… Le premier chargement nécessite Internet.";
+ let ffmpeg=null,inputName="source"+((item.name.match(/\.[^.]+$/)||[])[0]||".bin");
+ try{
+  ffmpeg=await loadPersonalFFmpeg();if(personalConvertCancelled)return;
+  ffmpeg.on("progress",({progress:p})=>{if(Number.isFinite(p))progress.value=Math.max(0,Math.min(100,Math.round(p*100)));});
+  status.textContent="Conversion en MP4 H.264/AAC… Gardez cette page ouverte.";
+  await ffmpeg.writeFile(inputName,new Uint8Array(await item.file.arrayBuffer()));if(personalConvertCancelled)return;
+  const code=await ffmpeg.exec(["-i",inputName,"-map","0:v:0","-map","0:a?","-c:v","libx264","-preset","ultrafast","-crf","23","-c:a","aac","-b:a","128k","-movflags","+faststart","converted.mp4"]);
+  if(personalConvertCancelled)return;
+  if(code!==0)throw new Error("Codec incompatible ou fichier endommagé.");
+  const output=await ffmpeg.readFile("converted.mp4"),blob=new Blob([output],{type:"video/mp4"});
+  if(!blob.size)throw new Error("Le MP4 obtenu est vide.");
+  const name=item.name.replace(/\.[^.]+$/,"")+".converti.mp4";
+  const newId=await personalVideoRequest("readwrite","add",{...item,id:undefined,name,size:blob.size,type:"video/mp4",createdAt:Date.now(),file:blob,convertedFrom:item.name});
+  status.textContent="Conversion terminée : une copie MP4 a été ajoutée. Le fichier original n’a pas été modifié.";
+  progress.value=100;renderPersonalVideos();if(newId)await playPersonalVideo(newId);
+ }catch(err){if(!personalConvertCancelled)status.textContent="Conversion impossible : "+(err&&err.message?err.message:"erreur inconnue")+". L’original est conservé.";}
+ finally{button.disabled=false;cancel.hidden=true;if(ffmpeg){try{await ffmpeg.deleteFile(inputName);await ffmpeg.deleteFile("converted.mp4");}catch{}}}
+}
+$("#personalConvertButton").onclick=convertCurrentPersonalVideo;
+$("#personalCancelConvert").onclick=()=>{personalConvertCancelled=true;$("#personalConvertStatus").textContent="Annulation demandée…";if(personalFFmpeg){try{personalFFmpeg.terminate();}catch{}personalFFmpeg=null;}};
 async function playPersonalVideo(id){
  try{
   const item=await personalVideoRequest("readonly","get",id);if(!item)return;
-  personalCurrentVideoId=id;
-  const player=$("#personalVideoPlayer");
+  personalCurrentVideoId=id;personalCurrentItem=item;const player=$("#personalVideoPlayer");
   if(personalVideoObjectUrl)URL.revokeObjectURL(personalVideoObjectUrl);
-  personalVideoObjectUrl=URL.createObjectURL(item.file);
-  player.pause();player.removeAttribute("src");player.load();player.src=personalVideoObjectUrl;player.load();
+  personalVideoObjectUrl=URL.createObjectURL(item.file);player.pause();player.removeAttribute("src");player.load();player.src=personalVideoObjectUrl;player.load();
   $("#personalPlayerTitle").textContent=item.series?(item.series+" · "+(item.episodeLabel||item.name)):item.name;
-  $("#personalPlayerNote").textContent=/\\.avi$/i.test(item.name)?"Fichier AVI : le navigateur ne sait pas toujours décoder ce conteneur ou son codec. Il faudra convertir une copie en MP4 H.264/AAC pour garantir la lecture.":"Lecture depuis votre vidéothèque personnelle.";
-  $("#personalNextNote").textContent="Épisode en cours : "+(item.episodeLabel||item.name);
+  $("#personalPlayerNote").textContent=/\.(avi|mkv)$/i.test(item.name)?"Fichier AVI/MKV : le navigateur ne décode pas toujours ce format ou son codec. Vous pouvez convertir une copie en MP4 H.264/AAC.":"Lecture depuis votre vidéothèque personnelle.";
+  refreshPersonalConvertControls(item);$("#personalNextNote").textContent="Épisode en cours : "+(item.episodeLabel||item.name);
   player.scrollIntoView({behavior:"smooth",block:"center"});
   try{await player.play();}catch(err){if(err&&err.name==="NotAllowedError")$("#personalPlayerNote").textContent="Appuyez sur Lecture dans le lecteur.";else if(err&&err.name==="NotSupportedError")$("#personalPlayerNote").textContent="Codec non pris en charge. Convertissez une copie en MP4 H.264/AAC ; l’original est conservé.";}
  }catch(err){$("#personalPlayerNote").textContent=err.message||"Impossible de lire ce fichier.";}
