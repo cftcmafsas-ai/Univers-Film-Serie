@@ -803,7 +803,9 @@ async function getPersonalCloudUrl(path){
  return data.signedUrl;
 }
 function getPersonalFolders(){try{return JSON.parse(localStorage.getItem("matv-video-folders")||"[]")}catch{return []}}
-function savePersonalFolders(items){localStorage.setItem("matv-video-folders",JSON.stringify([...new Set(items.filter(Boolean))]))}
+function normalizeFolderKey(value){return String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("fr").replace(/[^a-z0-9]+/g," ").trim();}
+function canonicalFolderName(value,folders=getPersonalFolders()){const key=normalizeFolderKey(value);return folders.find(n=>normalizeFolderKey(n)===key)||String(value||"").trim();}
+function savePersonalFolders(items){const seen=new Set(),clean=[];for(const raw of items||[]){const name=String(raw||"").trim(),key=normalizeFolderKey(name);if(name&&key&&!seen.has(key)){seen.add(key);clean.push(name);}}localStorage.setItem("matv-video-folders",JSON.stringify(clean));}
 function parseEpisodeName(filename){
  const base=filename.replace(/\.[^.]+$/,"").replace(/[._]+/g," ").trim();
  let m=base.match(/^(.*?)\s*S(\d{1,2})\s*E(\d{1,3})(?:\s|$)/i);
@@ -834,7 +836,9 @@ async function renderPersonalVideos(){
   refreshPersonalFolderControls();
   if(!files.length){list.innerHTML='<p class="empty">Aucun fichier ajouté. Sélectionnez vos vidéos pour commencer.</p>';return;}
   const folders=getPersonalFolders(),groups={};
-  files.forEach(f=>{const folder=f.folderName||"Sans dossier";(groups[folder]=groups[folder]||[]).push(f)});
+  let normalizedChanged=false;
+  for(const f of files){if(f.folderName){const canonical=canonicalFolderName(f.folderName,folders);if(canonical!==f.folderName){f.folderName=canonical;await personalVideoRequest("readwrite","update",f);normalizedChanged=true;}}const folder=f.folderName||"Sans dossier";(groups[folder]=groups[folder]||[]).push(f);}
+  if(normalizedChanged)refreshPersonalFolderControls();
   const orderedFolders=[...folders.filter(n=>groups[n]),...Object.keys(groups).filter(n=>!folders.includes(n))];
   list.innerHTML=orderedFolders.map(folder=>{
    const items=groups[folder].sort((a,b)=>(a.season??999)-(b.season??999)||(a.episode??999)-(b.episode??999)||a.name.localeCompare(b.name,"fr"));
