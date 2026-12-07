@@ -823,7 +823,19 @@ async function renderPersonalVideos(){
  const list=$("#personalVideoList");if(!list)return;
  try{
   const db=await openPersonalVideoDb();
-  const files=await personalVideoRequest("readonly","all");
+  let files=await personalVideoRequest("readonly","all");
+  if(tvCurrentUser){
+   const {data:cloudRows,error:cloudError}=await tvSupabase.from("personal_videos").select("*").order("created_at",{ascending:true});
+   if(!cloudError&&cloudRows){
+    for(const row of cloudRows){
+     if(files.some(f=>f.cloudStoragePath===row.storage_path))continue;
+     const cloudItem={name:row.file_name,size:Number(row.file_size)||0,type:row.mime_type||"video/mp4",createdAt:Date.parse(row.created_at)||Date.now(),file:null,folderName:row.folder_name||"Sans dossier",series:row.series||"",season:row.season,episode:row.episode,episodeLabel:row.episode_label||"Vidéo",cloudStoragePath:row.storage_path,cloudOnly:true};
+     cloudItem.id=await personalVideoRequest("readwrite","add",cloudItem);
+     files.push(cloudItem);
+     if(cloudItem.folderName!=="Sans dossier"){const known=getPersonalFolders();if(!known.some(n=>normalizeFolderKey(n)===normalizeFolderKey(cloudItem.folderName))){known.push(cloudItem.folderName);savePersonalFolders(known);}}
+    }
+   }
+  }
   const diagnostic=$("#personalStorageDiagnostic");
   if(diagnostic)diagnostic.textContent="Diagnostic local : "+files.length+" vidéo(s) trouvée(s) · base "+db.name+" · version "+db.version+" · stockage de cette adresse uniquement.";
   let migrated=false;
@@ -924,19 +936,31 @@ async function playPersonalVideo(id){
   const item=await personalVideoRequest("readonly","get",id);if(!item)return;
   personalCurrentVideoId=id;personalCurrentItem=item;const player=$("#personalVideoPlayer");
   if(personalVideoObjectUrl)URL.revokeObjectURL(personalVideoObjectUrl);
-  personalVideoObjectUrl=URL.createObjectURL(item.file);player.pause();player.removeAttribute("src");player.load();player.src=personalVideoObjectUrl;player.load();
+  player.pause();player.removeAttribute("src");player.load();
+  if(item.cloudOnly||!item.file){personalVideoObjectUrl=null;player.src=await getPersonalCloudUrl(item.cloudStoragePath);}
+  else{personalVideoObjectUrl=URL.createObjectURL(item.file);player.src=personalVideoObjectUrl;}
+  player.load();
   $("#personalPlayerTitle").textContent=item.series?(item.series+" · "+(item.episodeLabel||item.name)):item.name;
-  $("#personalPlayerNote").textContent=/\.(avi|mkv)$/i.test(item.name)?"Fichier AVI/MKV : le navigateur ne décode pas toujours ce format ou son codec. Vous pouvez convertir une copie en MP4 H.264/AAC.":"Lecture depuis votre vidéothèque personnelle.";
+  $("#personalPlayerNote").textContent=item.cloudOnly?"Lecture depuis votre cloud privé.":/\.(avi|mkv)$/i.test(item.name)?"Fichier AVI/MKV : le navigateur ne décode pas toujours ce format ou son codec. Vous pouvez convertir une copie en MP4 H.264/AAC.":"Lecture depuis votre vidéothèque personnelle.";
   refreshPersonalConvertControls(item);$("#personalNextNote").textContent="Épisode en cours : "+(item.episodeLabel||item.name);
   player.scrollIntoView({behavior:"smooth",block:"center"});
   try{await player.play();}catch(err){if(err&&err.name==="NotAllowedError")$("#personalPlayerNote").textContent="Appuyez sur Lecture dans le lecteur.";else if(err&&err.name==="NotSupportedError")$("#personalPlayerNote").textContent="Codec non pris en charge. Convertissez une copie en MP4 H.264/AAC ; l’original est conservé.";}
  }catch(err){$("#personalPlayerNote").textContent=err.message||"Impossible de lire ce fichier.";}
 }
-$("#personalAirPlayButton").onclick=()=>{
+$("#personalAirPlayButton").onclick=async()=>{
  const player=$("#personalVideoPlayer"),status=$("#personalAirPlayStatus");
  if(!player||!player.src){status.textContent="Choisissez d’abord une vidéo dans votre vidéothèque.";return;}
  if(player.src.startsWith("blob:")){
-  status.textContent="Cette vidéo est stockée uniquement dans ce navigateur (adresse locale blob:). L’Apple TV ne peut pas la récupérer directement. Pour un vrai envoi AirPlay, il faut d’abord transférer une copie vers un stockage vidéo HTTPS sécurisé, puis envoyer cette adresse à l’Apple TV.";
+  const item=personalCurrentItem;
+  if(!item){status.textContent="Sélectionnez une vidéo.";return;}
+  if(!tvCurrentUser){status.textContent="Connectez-vous à Mon Appli TV pour envoyer cette vidéo dans votre cloud privé.";return;}
+  status.textContent="Préparation de l’envoi vers votre cloud privé…";
+  try{
+   const path=await uploadPersonalVideoToCloud(item,status);
+   const url=await getPersonalCloudUrl(path);
+   player.src=url;player.load();
+   status.textContent="Vidéo envoyée dans le cloud privé. Appuyez une seconde fois sur « Envoyer vers Apple TV » pour ouvrir AirPlay.";
+  }catch(error){status.textContent="Envoi cloud impossible : "+(error.message||error);}
   return;
  }
  if(typeof player.webkitShowPlaybackTargetPicker==="function"){
