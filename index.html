@@ -712,8 +712,8 @@ function videoEmbedFromInput(raw){
  if(host==="dai.ly"){id=u.pathname.split("/").filter(Boolean)[0]||"";if(id)return {src:"https://www.dailymotion.com/embed/video/"+encodeURIComponent(id),title:"Dailymotion"}}
  if(host.endsWith("dailymotion.com")){id=(u.pathname.match(/\/video\/([^_/?]+)/)||[])[1]||"";if(id)return {src:"https://www.dailymotion.com/embed/video/"+encodeURIComponent(id),title:"Dailymotion"}}
  if(host==="vimeo.com"||host==="player.vimeo.com"){id=(u.pathname.match(/\/(?:video\/)?(\d+)/)||[])[1]||"";if(id)return {src:"https://player.vimeo.com/video/"+id,title:"Vimeo"}}
- // Tokyvideo: accept only a provider-supplied embed URL; do not guess an undocumented video endpoint.
- if(host.endsWith("tokyvideo.com")&&(/\/embed\//.test(u.pathname)||/\/video\//.test(u.pathname)))return {src:u.href,title:"Tokyvideo"};
+ // Tokyvideo does not reliably allow its standard page URL inside an iframe; open its own page.
+ if(host.endsWith("tokyvideo.com")&&(/\/embed\//.test(u.pathname)||/\/video\//.test(u.pathname)))return {external:true,url:u.href,title:"Tokyvideo"};
  if(u.pathname.includes("/embed/")||host==="player.vimeo.com")return {src:u.href,title:host};
  return null;
 }
@@ -721,14 +721,18 @@ function openPlatformInside(name,url){
  const frame=$("#platformFrame");if(!frame)return;
  const raw=$("#videoQuery").value.trim();
  const video=videoEmbedFromInput(raw);
- if(video){
+ if(video&&video.external){
+  frame.src="about:blank";
+  $("#viewerTitle").textContent="Lecture sur Tokyvideo";
+  $("#viewerNote").innerHTML='Tokyvideo bloque parfois la lecture intégrée. <a href="'+escapeHtml(video.url)+'" target="_blank" rel="noopener">Ouvrir la vidéo directement sur Tokyvideo ↗</a>';
+ }else if(video){
   $("#viewerTitle").textContent=video.title+" · lecture intégrée";
   frame.src=video.src;
   $("#viewerNote").textContent="Lecture intégrée de la vidéo sélectionnée. La lecture dépend des autorisations et des règles d’intégration de la plateforme.";
  }else{
   frame.src="about:blank";
   $("#viewerTitle").textContent="Lecteur intégré";
-  $("#viewerNote").textContent="Pour lancer un film ici, collez son lien vidéo compatible dans le champ. La recherche automatique de vidéos n’est pas encore connectée : elle nécessite une source de recherche autorisée et une connexion serveur.";
+  $("#viewerNote").textContent="Pour lancer un film ici, collez dans le champ le lien d’une vidéo compatible. Certaines plateformes doivent être ouvertes sur leur propre site.";
  }
  $("#videoViewer").scrollIntoView({behavior:"smooth",block:"start"});
 }
