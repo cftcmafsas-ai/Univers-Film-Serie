@@ -819,12 +819,24 @@ function refreshPersonalConvertControls(item){
 }
 async function loadPersonalFFmpeg(){
  if(personalFFmpeg)return personalFFmpeg;if(personalFFmpegLoading)return personalFFmpegLoading;
+ const status=$("#personalConvertStatus");
  personalFFmpegLoading=(async()=>{
-  const {FFmpeg}=await import("https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js");
-  const {toBlobURL}=await import("https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.2/dist/esm/index.js");
-  const ffmpeg=new FFmpeg(),base="https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd";
-  const coreURL=await toBlobURL(base+"/ffmpeg-core.js","text/javascript"),wasmURL=await toBlobURL(base+"/ffmpeg-core.wasm","application/wasm");
-  await ffmpeg.load({coreURL,wasmURL});personalFFmpeg=ffmpeg;return ffmpeg;
+  if(status)status.textContent="Téléchargement des composants du convertisseur…";
+  const [{FFmpeg},{toBlobURL}]=await Promise.all([
+   import("https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js"),
+   import("https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.2/dist/esm/index.js")
+  ]);
+  const ffmpeg=new FFmpeg(),coreBase="https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd",workerBase="https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm";
+  ffmpeg.on("log",({message})=>{if(status&&message)status.textContent="Convertisseur : "+message.slice(0,180);});
+  if(status)status.textContent="Préparation du moteur vidéo (environ 30 Mo au premier chargement)…";
+  const [coreURL,wasmURL,classWorkerURL]=await Promise.all([
+   toBlobURL(coreBase+"/ffmpeg-core.js","text/javascript"),
+   toBlobURL(coreBase+"/ffmpeg-core.wasm","application/wasm"),
+   toBlobURL(workerBase+"/worker.js","text/javascript")
+  ]);
+  if(status)status.textContent="Démarrage du moteur de conversion…";
+  await ffmpeg.load({coreURL,wasmURL,classWorkerURL});
+  personalFFmpeg=ffmpeg;return ffmpeg;
  })();
  try{return await personalFFmpegLoading;}finally{personalFFmpegLoading=null;}
 }
