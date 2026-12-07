@@ -402,6 +402,101 @@ html,body,.shell,#app,main,section,footer{background-color:transparent!important
 </main><footer>MON APPLI TV · Projet indépendant · FIFOU · Les titres et résultats affichés dans cette première maquette sont des exemples, pas un catalogue ni une disponibilité de streaming vérifiés.</footer>
 </div>
 <div id="modalRoot"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2">
+/* Compte et synchronisation privée Mon Appli TV */
+const tvSupabase = window.supabase.createClient(
+ "https://rewjojndpvhabidkjbsj.supabase.co",
+ "sb_publishable_K2MOVgx4w6XbRAPNAoqlQQ_EIJ7vdXT"
+);
+let tvCurrentUser = null;
+let tvSyncTimer = null;
+let tvSyncInProgress = false;
+const tvStorageSet = Storage.prototype.setItem;
+function tvSnapshot(){
+ const out={};
+ for(let i=0;i<localStorage.length;i++){
+  const key=localStorage.key(i);
+  if(key && key.startsWith("matv-") && key!=="matv-catalog-cache" && key!=="matv-wallpaper"){
+   out[key]=localStorage.getItem(key);
+  }
+ }
+ return out;
+}
+async function tvPushSnapshot(){
+ if(!tvCurrentUser || tvSyncInProgress)return;
+ tvSyncInProgress=true;
+ try{
+  const {error}=await tvSupabase.from("user_preferences").upsert({
+   user_id:tvCurrentUser.id,
+   preferences:tvSnapshot(),
+   updated_at:new Date().toISOString()
+  },{onConflict:"user_id"});
+  if(error)console.warn("Synchronisation Mon Appli TV:",error.message);
+ }catch(error){console.warn("Synchronisation Mon Appli TV indisponible.",error)}
+ finally{tvSyncInProgress=false}
+}
+function tvQueueSync(){
+ if(!tvCurrentUser)return;
+ clearTimeout(tvSyncTimer);
+ tvSyncTimer=setTimeout(tvPushSnapshot,650);
+}
+Storage.prototype.setItem=function(key,value){
+ tvStorageSet.call(this,key,value);
+ if(this===localStorage && typeof key==="string" && key.startsWith("matv-") && key!=="matv-catalog-cache" && key!=="matv-wallpaper")tvQueueSync();
+};
+async function tvLoadSnapshot(){
+ if(!tvCurrentUser)return;
+ const {data,error}=await tvSupabase.from("user_preferences").select("preferences").eq("user_id",tvCurrentUser.id).maybeSingle();
+ if(error){console.warn("Chargement des préférences:",error.message);return}
+ if(data && data.preferences && typeof data.preferences==="object"){
+  Object.entries(data.preferences).forEach(([key,value])=>tvStorageSet.call(localStorage,key,value));
+  applyPreferences();applyWallpaper();
+ }else{
+  await tvPushSnapshot();
+ }
+}
+function openTvAccount(){
+ const connected=!!tvCurrentUser;
+ showModal("Mon compte · Mon Appli TV",
+  '<p class="empty" id="tvAccountStatus">'+(connected?'Connecté : '+escapeHtml(tvCurrentUser.email||"compte actif"):'Connectez-vous ou créez votre compte pour retrouver votre bibliothèque sur vos appareils.')+'</p>'+
+  '<label class="candidate" style="display:block">Adresse e-mail<input id="tvAccountEmail" type="email" autocomplete="email" placeholder="vous@exemple.fr" style="display:block;width:100%;margin-top:8px;padding:12px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink)"></label>'+
+  '<label class="candidate" style="display:block">Mot de passe<input id="tvAccountPassword" type="password" autocomplete="current-password" placeholder="8 caractères minimum" style="display:block;width:100%;margin-top:8px;padding:12px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink)"></label>'+
+  '<div class="actions"><button class="primary" id="tvSignIn">Se connecter</button><button class="secondary" id="tvSignUp">Créer mon compte</button>'+(connected?'<button class="secondary" id="tvSignOut">Se déconnecter</button>':'')+'</div>'+
+  '<p class="empty" id="tvAccountFeedback" aria-live="polite"></p>');
+ const feedback=$("#tvAccountFeedback");
+ const credentials=()=>({email:$("#tvAccountEmail").value.trim(),password:$("#tvAccountPassword").value});
+ $("#tvSignIn").onclick=async()=>{
+  const {email,password}=credentials();
+  if(!email||!password){feedback.textContent="Saisissez votre adresse e-mail et votre mot de passe.";return}
+  feedback.textContent="Connexion…";
+  const {error}=await tvSupabase.auth.signInWithPassword({email,password});
+  feedback.textContent=error?error.message:"Connexion réussie.";
+  if(!error){closeModalPage();await tvLoadSnapshot()}
+ };
+ $("#tvSignUp").onclick=async()=>{
+  const {email,password}=credentials();
+  if(!email||password.length<8){feedback.textContent="Saisissez une adresse e-mail et un mot de passe d’au moins 8 caractères.";return}
+  feedback.textContent="Création du compte…";
+  const {data,error}=await tvSupabase.auth.signUp({email,password});
+  if(error){feedback.textContent=error.message;return}
+  feedback.textContent=data.session?"Compte créé et connecté.":"Compte créé. Vérifiez votre boîte e-mail pour confirmer l’inscription.";
+  if(data.session){closeModalPage();await tvLoadSnapshot()}
+ };
+ const signOut=$("#tvSignOut");
+ if(signOut)signOut.onclick=async()=>{const {error}=await tvSupabase.auth.signOut();feedback.textContent=error?error.message:"Vous êtes déconnecté."};
+}
+$("#profile").onclick=openTvAccount;
+tvSupabase.auth.getSession().then(async({data})=>{
+ tvCurrentUser=data.session?.user||null;
+ $("#profile").title=tvCurrentUser?"Compte connecté":"Mon compte";
+ if(tvCurrentUser)await tvLoadSnapshot();
+});
+tvSupabase.auth.onAuthStateChange((_event,session)=>{
+ tvCurrentUser=session?.user||null;
+ $("#profile").title=tvCurrentUser?"Compte connecté":"Mon compte";
+});
+
+</script>
 <script>
 const demo=[
  {title:"Le Phare",kind:"Drame",year:2022,desc:"Un vieux gardien de phare recueille une jeune femme après une tempête et lui cache un secret.",colors:["#8daec5","#d8e5eb"]},
@@ -483,7 +578,7 @@ function videoEmbedFromInput(raw){
  if(id&&/^[A-Za-z0-9_-]{6,}$/.test(id))return {src:"https://www.youtube-nocookie.com/embed/"+id,title:"YouTube"};
  if(host==="dai.ly"){id=u.pathname.split("/").filter(Boolean)[0]||"";if(id)return {src:"https://www.dailymotion.com/embed/video/"+encodeURIComponent(id),title:"Dailymotion"}}
  if(host.endsWith("dailymotion.com")){id=(u.pathname.match(/\/video\/([^_/?]+)/)||[])[1]||"";if(id)return {src:"https://www.dailymotion.com/embed/video/"+encodeURIComponent(id),title:"Dailymotion"}}
- if(host==="vimeo.com"||host==="player.vimeo.com"){id=(u.pathname.match(/\/(?:video\/)?(\\d+)/)||[])[1]||"";if(id)return {src:"https://player.vimeo.com/video/"+id,title:"Vimeo"}}
+ if(host==="vimeo.com"||host==="player.vimeo.com"){id=(u.pathname.match(/\/(?:video\/)?(\d+)/)||[])[1]||"";if(id)return {src:"https://player.vimeo.com/video/"+id,title:"Vimeo"}}
  // Tokyvideo: accept only a provider-supplied embed URL; do not guess an undocumented video endpoint.
  if(host.endsWith("tokyvideo.com")&&(/\/embed\//.test(u.pathname)||/\/video\//.test(u.pathname)))return {src:u.href,title:"Tokyvideo"};
  if(u.pathname.includes("/embed/")||host==="player.vimeo.com")return {src:u.href,title:host};
