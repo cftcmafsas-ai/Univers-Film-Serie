@@ -768,6 +768,40 @@ async function personalVideoRequest(mode,action,value){
   req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||new Error("Opération impossible."));
  });
 }
+async function uploadPersonalVideoToCloud(item,statusNode){
+ if(!tvCurrentUser)throw new Error("Connectez-vous à Mon Appli TV avant d’envoyer une vidéo dans le cloud.");
+ if(!window.tus||!window.tus.Upload)throw new Error("Le module d’envoi sécurisé n’a pas été chargé. Rechargez l’application.");
+ if(item.cloudStoragePath)return item.cloudStoragePath;
+ const safeName=item.name.replace(/[^a-zA-Z0-9._-]+/g,"_").slice(-120)||"video.mp4";
+ const path=tvCurrentUser.id+"/"+crypto.randomUUID()+"-"+safeName;
+ const {data:{session}}=await tvSupabase.auth.getSession();
+ if(!session)throw new Error("Votre session a expiré. Reconnectez-vous.");
+ await new Promise((resolve,reject)=>{
+  const upload=new tus.Upload(item.file,{
+   endpoint:"https://rewjojndpvhabidkjbsj.storage.supabase.co/storage/v1/upload/resumable",
+   retryDelays:[0,3000,5000,10000,20000],
+   headers:{authorization:"Bearer "+session.access_token,apikey:"sb_publishable_K2MOVgx4w6XbRAPNAoqlQQ_EIJ7vdXT"},
+   uploadDataDuringCreation:true,removeFingerprintOnSuccess:true,chunkSize:6*1024*1024,
+   metadata:{bucketName:"personal-videos",objectName:path,contentType:item.type||"application/octet-stream",cacheControl:"3600"},
+   onError:error=>reject(error),
+   onProgress:(sent,total)=>{if(statusNode)statusNode.textContent="Envoi cloud : "+Math.round(sent/total*100)+" %";},
+   onSuccess:()=>resolve()
+  });
+  upload.findPreviousUploads().then(previous=>{if(previous.length)upload.resumeFromPreviousUpload(previous[0]);upload.start();}).catch(reject);
+ });
+ const record={user_id:tvCurrentUser.id,file_name:item.name,storage_path:path,file_size:item.size||0,mime_type:item.type||"application/octet-stream",folder_name:item.folderName||"Sans dossier",series:item.series||null,season:item.season??null,episode:item.episode??null,episode_label:item.episodeLabel||null,updated_at:new Date().toISOString()};
+ const {error}=await tvSupabase.from("personal_videos").upsert(record,{onConflict:"storage_path"});
+ if(error)throw error;
+ item.cloudStoragePath=path;
+ await personalVideoRequest("readwrite","update",item);
+ if(statusNode)statusNode.textContent="Vidéo envoyée dans votre cloud privé.";
+ return path;
+}
+async function getPersonalCloudUrl(path){
+ const {data,error}=await tvSupabase.storage.from("personal-videos").createSignedUrl(path,3600);
+ if(error)throw error;
+ return data.signedUrl;
+}
 function getPersonalFolders(){try{return JSON.parse(localStorage.getItem("matv-video-folders")||"[]")}catch{return []}}
 function savePersonalFolders(items){localStorage.setItem("matv-video-folders",JSON.stringify([...new Set(items.filter(Boolean))]))}
 function parseEpisodeName(filename){
