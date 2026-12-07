@@ -871,7 +871,7 @@ async function convertCurrentPersonalVideo(){
   const name=item.name.replace(/\.[^.]+$/,"")+".converti.mp4";
   const {id:originalId,...copyFields}=item;
   const newId=await personalVideoRequest("readwrite","add",{...copyFields,name,size:blob.size,type:"video/mp4",createdAt:Date.now(),file:blob,convertedFrom:item.name});
-  status.textContent="Conversion terminée : une copie MP4 a été ajoutée. Le fichier original n’a pas été modifié.";
+  status.textContent=(remuxed?"Conversion rapide terminée (sans réencodage) : ":"Conversion terminée après réencodage : ")+"une copie MP4 a été ajoutée. Le fichier original n’a pas été modifié.";
   progress.value=100;renderPersonalVideos();if(newId)await playPersonalVideo(newId);
  }catch(err){if(!personalConvertCancelled)status.textContent="Conversion impossible : "+(err&&err.message?err.message:"erreur inconnue")+". L’original est conservé.";}
  finally{button.disabled=false;cancel.hidden=true;if(ffmpeg){try{await ffmpeg.deleteFile(inputName);await ffmpeg.deleteFile("converted.mp4");}catch{}}}
@@ -894,6 +894,10 @@ async function playPersonalVideo(id){
 $("#personalAirPlayButton").onclick=()=>{
  const player=$("#personalVideoPlayer"),status=$("#personalAirPlayStatus");
  if(!player||!player.src){status.textContent="Choisissez d’abord une vidéo dans votre vidéothèque.";return;}
+ if(player.src.startsWith("blob:")){
+  status.textContent="Cette vidéo est stockée uniquement dans ce navigateur (adresse locale blob:). L’Apple TV ne peut pas la récupérer directement. Pour un vrai envoi AirPlay, il faut d’abord transférer une copie vers un stockage vidéo HTTPS sécurisé, puis envoyer cette adresse à l’Apple TV.";
+  return;
+ }
  if(typeof player.webkitShowPlaybackTargetPicker==="function"){
   try{player.webkitShowPlaybackTargetPicker();status.textContent="Sélectionnez votre Apple TV dans le menu AirPlay. Si la lecture s’interrompt, ce navigateur ne parvient pas à transmettre ce fichier local directement.";}
   catch(err){status.textContent="AirPlay n’a pas pu démarrer : "+(err.message||"fonction indisponible")+". Vérifiez que Safari et l’Apple TV sont sur le même Wi-Fi.";}
