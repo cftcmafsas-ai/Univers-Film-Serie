@@ -359,13 +359,16 @@ html,body,.shell,#app,main,section,footer{background-color:transparent!important
 
 /* Fiches catalogue, fournisseurs et lecteur intégré */
 .provider-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:12px 0 20px}.provider-list .candidate{display:flex;flex-direction:column;gap:6px}.provider-list a{color:var(--ink);text-decoration:underline;font-size:13px}.video-frame{position:relative;width:100%;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:#000;margin:12px 0}.video-frame iframe{width:100%;height:100%;border:0}
+
+/* Bibliothèque personnelle, distincte des plateformes en ligne */
+.personal-files-panel{display:grid;grid-template-columns:1fr;gap:18px;padding:22px;border:1px solid rgba(145,177,204,.28);border-radius:22px;background:rgba(255,255,255,.32)}.personal-files-intro{padding:18px;border-radius:16px;background:rgba(226,239,248,.42)}.personal-files-intro p{margin:8px 0 14px}.file-picker{display:inline-flex;align-items:center;justify-content:center;cursor:pointer}.personal-files-intro input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}.personal-player{padding:16px;border-radius:18px;background:rgba(13,25,37,.06)}.personal-player video{display:block;width:100%;max-height:62vh;aspect-ratio:16/9;background:#080d13;border-radius:14px}.personal-video-list{display:grid;gap:9px}.personal-video-card{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid rgba(145,177,204,.25);border-radius:14px;background:rgba(255,255,255,.4)}.personal-video-icon{font-size:22px}.personal-video-meta{flex:1;min-width:0;display:grid;gap:4px}.personal-video-meta strong{overflow-wrap:anywhere}.personal-video-meta small{opacity:.7}.personal-video-card button{flex-shrink:0}@media(max-width:640px){.personal-video-card{flex-wrap:wrap}.personal-video-meta{min-width:55%}}
 </style>
 </head>
 <body><div class="shell">
 <header>
  <div class="brand"><div class="orb" aria-hidden="true"></div><div><strong>MON APPLI TV</strong><small>LE CINÉMA À VOTRE FAÇON</small></div></div>
  <div class="search"><input id="globalSearch" type="search" placeholder="Rechercher un film, une série, une histoire…" aria-label="Recherche"></div>
- <nav class="nav"><button class="active" data-page="home">Accueil</button><button data-page="library">Ma bibliothèque</button><button data-page="services">Plateformes</button><button data-page="video">Vidéo</button><button id="settingsButton" aria-label="Paramètres">⚙ Paramètres</button></nav>
+ <nav class="nav"><button class="active" data-page="home">Accueil</button><button data-page="library">Ma bibliothèque</button><button data-page="myfiles">Mes fichiers</button><button data-page="services">Plateformes</button><button data-page="video">En ligne</button><button id="settingsButton" aria-label="Paramètres">⚙ Paramètres</button></nav>
  <button class="profile" id="profile" aria-label="Profil">R</button>
 </header>
 <main id="app">
@@ -378,6 +381,15 @@ html,body,.shell,#app,main,section,footer{background-color:transparent!important
 </div></section>
 
 <section id="discover"><div class="section-head"><div><h2>Quelques univers à découvrir</h2><p>Affiches et résultats du catalogue consulté par FIFOU.</p></div><button class="link" id="allTitles">Voir la sélection →</button></div><div class="poster-row" id="titles"></div></section>
+<section id="myfiles" aria-label="Mes films personnels">
+<div class="section-head"><div><h2>Mes fichiers vidéo</h2><p>Un espace séparé pour les films et vidéos que vous possédez déjà sur cet appareil.</p></div></div>
+<div class="personal-files-panel">
+ <div class="personal-files-intro"><strong>＋ Ajouter mes propres films</strong><p>Sélectionnez des fichiers vidéo depuis votre appareil. Ils restent dans votre bibliothèque personnelle, séparée des résultats YouTube et Tokyvideo.</p>
+ <label class="primary file-picker" for="personalVideoFiles">Choisir des vidéos depuis mes fichiers</label><input id="personalVideoFiles" type="file" accept="video/*,.mkv,.avi,.mov,.mp4,.webm" multiple>
+ <p class="empty" id="personalFilesStatus" aria-live="polite">Formats pris en charge selon votre navigateur et votre appareil. Les fichiers restent stockés dans ce navigateur.</p></div>
+ <div class="personal-player"><h3 id="personalPlayerTitle">Lecteur de mes fichiers</h3><video id="personalVideoPlayer" controls playsinline preload="metadata"></video><p class="empty" id="personalPlayerNote">Choisissez un film dans votre espace personnel pour le lire ici.</p></div>
+ <h3>Ma vidéothèque personnelle</h3><div id="personalVideoList" class="personal-video-list"><p class="empty">Aucun fichier ajouté pour le moment.</p></div>
+</div></section>
 <section id="video" aria-label="Vidéo et découverte">
 <div class="section-head"><div><h2>Vidéo & Découverte</h2><p>Choisissez une plateforme et consultez les contenus dans cet espace intégré lorsque le service autorise l’affichage embarqué.</p></div></div>
 <div class="video-platforms">
@@ -683,7 +695,7 @@ document.addEventListener("click",async e=>{
   $("#putInFolder").onclick=()=>{const name=$("#targetFolder").value;if(!name){$("#titleFeedback").textContent="Choisissez d’abord un dossier.";return;}const map=getFolderItems();map[name]=map[name]||[];if(!map[name].includes(x.title))map[name].push(x.title);localStorage.setItem("matv-folder-items",JSON.stringify(map));$("#titleFeedback").textContent="✓ Classé dans « "+name+" ».";};
  }catch(err){box.innerHTML='<p class="empty">'+escapeHtml(err.message||"Impossible de charger cette fiche.")+'</p>';}
 });
-document.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-page]").forEach(x=>x.classList.toggle("active",x===b));if(b.dataset.page==="library")renderLibrary();else if(b.dataset.page==="services")renderPlatforms();else if(b.dataset.page==="video")$("#video").scrollIntoView({behavior:"smooth"});else $("#discover").scrollIntoView({behavior:"smooth"});});
+document.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-page]").forEach(x=>x.classList.toggle("active",x===b));if(b.dataset.page==="library")renderLibrary();else if(b.dataset.page==="myfiles"){renderPersonalVideos();$("#myfiles").scrollIntoView({behavior:"smooth"});}else if(b.dataset.page==="services")renderPlatforms();else if(b.dataset.page==="video")$("#video").scrollIntoView({behavior:"smooth"});else $("#discover").scrollIntoView({behavior:"smooth"});});
 $("#profile").onclick=()=>showModal("Compte Mon Appli TV","<p>La création de comptes personnels avec mot de passe sera activée après le branchement du service d’authentification sécurisé. Pour le moment, les listes et préférences de cette maquette restent enregistrées uniquement sur cet appareil.</p>");
 $("#globalSearch").addEventListener("keydown",e=>{if(e.key==="Enter"){const q=e.target.value.trim();if(q){$("#story").value=q;$("#fifou").scrollIntoView({behavior:"smooth"});runStory();}}});
 
@@ -718,6 +730,62 @@ function renderFolder(name){
  $("#deleteFolder").onclick=()=>{localStorage.setItem("matv-folders",JSON.stringify(getFolders().filter(n=>n!==name)));const m=getFolderItems();delete m[name];localStorage.setItem("matv-folder-items",JSON.stringify(m));renderLibrary()};
 }
 function escapeHtml(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+let personalVideoDbPromise=null,personalVideoObjectUrl=null;
+function openPersonalVideoDb(){
+ if(personalVideoDbPromise)return personalVideoDbPromise;
+ personalVideoDbPromise=new Promise((resolve,reject)=>{
+  if(!("indexedDB" in window)){reject(new Error("Le stockage local de fichiers n’est pas pris en charge par ce navigateur."));return;}
+  const request=indexedDB.open("MonAppliTV-PersonalVideos",1);
+  request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains("videos")){const store=db.createObjectStore("videos",{keyPath:"id",autoIncrement:true});store.createIndex("createdAt","createdAt");}};
+  request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error||new Error("Impossible d’ouvrir la vidéothèque."));
+ });
+ return personalVideoDbPromise;
+}
+async function personalVideoRequest(mode,action,value){
+ const db=await openPersonalVideoDb();
+ return await new Promise((resolve,reject)=>{
+  const tx=db.transaction("videos",mode),store=tx.objectStore("videos");
+  let req;
+  if(action==="all")req=store.getAll();
+  else if(action==="add")req=store.add(value);
+  else if(action==="delete")req=store.delete(value);
+  else if(action==="get")req=store.get(value);
+  req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||new Error("Opération impossible."));
+ });
+}
+async function renderPersonalVideos(){
+ const list=$("#personalVideoList");if(!list)return;
+ try{
+  const files=await personalVideoRequest("readonly","all");
+  if(!files.length){list.innerHTML='<p class="empty">Aucun fichier ajouté. Utilisez « Choisir des vidéos depuis mes fichiers » pour ajouter vos films.</p>';return;}
+  list.innerHTML=files.sort((a,b)=>b.createdAt-a.createdAt).map(f=>'<div class="personal-video-card"><div class="personal-video-icon">▶</div><div class="personal-video-meta"><strong>'+escapeHtml(f.name)+'</strong><small>'+formatPersonalVideoSize(f.size)+' · '+new Date(f.createdAt).toLocaleDateString("fr-FR")+'</small></div><button class="primary personal-play" data-personal-play="'+f.id+'">Lire</button><button class="secondary personal-delete" data-personal-delete="'+f.id+'">Retirer</button></div>').join("");
+  list.querySelectorAll("[data-personal-play]").forEach(b=>b.onclick=()=>playPersonalVideo(Number(b.dataset.personalPlay)));
+  list.querySelectorAll("[data-personal-delete]").forEach(b=>b.onclick=async()=>{if(!confirm("Retirer ce fichier de votre vidéothèque personnelle ?"))return;await personalVideoRequest("readwrite","delete",Number(b.dataset.personalDelete));renderPersonalVideos();});
+ }catch(err){list.innerHTML='<p class="empty">'+escapeHtml(err.message||"Impossible de charger vos fichiers.")+'</p>';}
+}
+function formatPersonalVideoSize(bytes){if(bytes<1024*1024)return Math.round(bytes/1024)+" Ko";return (bytes/(1024*1024)).toFixed(1)+" Mo";}
+async function playPersonalVideo(id){
+ try{
+  const item=await personalVideoRequest("readonly","get",id);if(!item)return;
+  const player=$("#personalVideoPlayer");if(personalVideoObjectUrl)URL.revokeObjectURL(personalVideoObjectUrl);
+  personalVideoObjectUrl=URL.createObjectURL(item.file);player.src=personalVideoObjectUrl;player.load();
+  $("#personalPlayerTitle").textContent=item.name;$("#personalPlayerNote").textContent="Lecture depuis vos fichiers personnels sur cet appareil.";
+  player.play().catch(()=>{});
+  player.scrollIntoView({behavior:"smooth",block:"center"});
+ }catch(err){$("#personalPlayerNote").textContent=err.message||"Impossible de lire ce fichier.";}
+}
+$("#personalVideoFiles").addEventListener("change",async e=>{
+ const files=[...e.target.files||[]];if(!files.length)return;
+ const status=$("#personalFilesStatus");status.textContent="Ajout de "+files.length+" fichier(s)…";
+ let added=0,failed=[];
+ for(const file of files){
+  if(!(file.type.startsWith("video/")||/\.(mkv|avi|mov|mp4|webm)$/i.test(file.name))){failed.push(file.name+" : format non vidéo");continue;}
+  try{await personalVideoRequest("readwrite","add",{name:file.name,size:file.size,type:file.type,createdAt:Date.now(),file});added++;}
+  catch(err){failed.push(file.name+" : "+(err.message||"stockage indisponible"));}
+ }
+ status.textContent=added+" vidéo(s) ajoutée(s) à votre espace personnel."+(failed.length?" Échecs : "+failed.join("; "):"");
+ e.target.value="";renderPersonalVideos();
+});
 const platformOptions=["Netflix","Prime Video","Apple TV+","Disney+","Max","Canal+","Paramount+","Arte","Molotov","YouTube","Tokyvideo","Dailymotion","Rakuten TV","Pluto TV","Vimeo","Twitch","TF1+","M6+","france.tv","INA","Crunchyroll"];
 function renderPlatforms(){
  let selected=[];try{selected=JSON.parse(localStorage.getItem("matv-platforms")||"[]")}catch{}
