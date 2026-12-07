@@ -418,6 +418,12 @@ html,body,.shell,#app,main,section,footer{background-color:transparent!important
 <button class="video-platform" type="button" data-platform="M6+" data-platform-url="https://www.m6.fr/"><strong>M6+</strong><small>Programmes et replay</small></button>
 <button class="video-platform" type="button" data-platform="INA" data-platform-url="https://www.ina.fr/"><strong>INA</strong><small>Archives audiovisuelles</small></button>
 </div>
+<div class="library-tools" style="margin:18px 0">
+ <h3>Rechercher un film ou une vidéo sur YouTube</h3>
+ <p class="empty">Écris le titre recherché. FIFOU retrouve les vidéos YouTube, puis tu peux les lire ou les ajouter directement à ta playlist Mon Appli TV.</p>
+ <div class="viewer-search"><input id="discoveryYoutubeQuery" type="search" placeholder="Titre du film, série ou vidéo à rechercher…"><button class="primary" id="discoveryYoutubeSearch">Rechercher sur YouTube</button><button class="secondary" id="discoveryPlaylistButton">Ma playlist</button></div>
+ <div id="discoveryYoutubeResults" aria-live="polite"><p class="empty">Les résultats YouTube apparaîtront ici.</p></div>
+</div>
 <div id="videoViewer"><div class="section-head"><div><h2 id="viewerTitle">Lecteur intégré</h2><p>Les services compatibles s’affichent ici sans quitter Mon Appli TV.</p></div></div>
 <div class="viewer-search"><input id="videoQuery" type="search" placeholder="Collez le lien d’une vidéo YouTube, Dailymotion, Vimeo ou Tokyvideo…"><button class="primary" id="videoSearchButton">Lire dans Mon Appli TV</button><button class="secondary" id="videoCloseButton">Fermer le lecteur</button></div>
 <div class="viewer-frame"><iframe id="platformFrame" title="Lecteur vidéo intégré" src="about:blank" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
@@ -601,6 +607,28 @@ async function searchFifouVideos(q){
  if(!response.ok)throw new Error(data.error||"Recherche vidéo indisponible");
  return data;
 }
+let discoveryYoutubeResults=[];
+async function runDiscoveryYoutubeSearch(){
+ const input=$("#discoveryYoutubeQuery"),box=$("#discoveryYoutubeResults"),q=input.value.trim();
+ if(!q){input.focus();return;}
+ box.innerHTML='<p class="empty">Recherche YouTube en cours…</p>';
+ try{
+  const data=await searchFifouVideos(q);discoveryYoutubeResults=data.youtube||[];
+  if(!discoveryYoutubeResults.length){box.innerHTML='<p class="empty">'+escapeHtml(data.youtube_error||"Aucun résultat trouvé.")+'</p>';return;}
+  box.innerHTML='<div class="result-list">'+discoveryYoutubeResults.map((v,i)=>'<div class="candidate"><span class="miniart">'+(v.thumbnail?'<img src="'+escapeHtml(v.thumbnail)+'" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:10px">':"▶")+'</span><span><strong>'+escapeHtml(v.title)+'</strong><small>'+escapeHtml(v.channel||"YouTube")+'</small><span>'+escapeHtml((v.description||"").slice(0,160))+'</span></span><button type="button" class="secondary" data-discovery-play="'+i+'">▶ Lire</button><button type="button" class="primary" data-discovery-save="'+i+'">＋ Ajouter à l’appli</button></div>').join("")+'</div>';
+  box.querySelectorAll("[data-discovery-play]").forEach(b=>b.onclick=()=>{
+   const v=discoveryYoutubeResults[Number(b.dataset.discoveryPlay)];if(!v)return;
+   $("#viewerTitle").textContent=v.title+" · YouTube";$("#videoQuery").value=v.url;
+   $("#platformFrame").src="https://www.youtube-nocookie.com/embed/"+encodeURIComponent(v.id);
+   $("#viewerNote").textContent="Lecture YouTube intégrée. Si la vidéo interdit l’intégration, ouvre-la sur YouTube.";
+   $("#videoViewer").scrollIntoView({behavior:"smooth",block:"start"});
+  });
+  box.querySelectorAll("[data-discovery-save]").forEach(b=>b.onclick=()=>{
+   const v=discoveryYoutubeResults[Number(b.dataset.discoverySave)];if(!v)return;
+   const added=saveOnlineVideo(v);b.textContent=added?"✓ Ajoutée à l’appli":"✓ Déjà dans l’appli";b.disabled=true;
+  });
+ }catch(err){box.innerHTML='<p class="empty">Recherche impossible : '+escapeHtml(err.message||"erreur inconnue")+'</p>';}
+}
 async function runStory(){
  const q=$("#story").value.trim();if(!q){$("#story").focus();return;}
  $("#chatResults").innerHTML='<div class="bubble user">'+escapeHtml(q)+'</div><div class="bubble">FIFOU recherche séparément sur YouTube et Tokyvideo, puis dans le catalogue cinéma.</div><p class="empty">Recherche en cours…</p>';
@@ -619,6 +647,9 @@ async function runStory(){
  document.querySelectorAll("[data-save-youtube]").forEach(b=>b.onclick=()=>{const v=youtube[Number(b.dataset.saveYoutube)];if(!v)return;const added=saveOnlineVideo(v);b.textContent=added?"✓ Ajoutée à la playlist":"✓ Déjà dans la playlist";b.disabled=true;});
  document.querySelectorAll("[data-save-toky]").forEach(b=>b.onclick=()=>{const v=toky[Number(b.dataset.saveToky)];if(!v)return;const added=saveOnlineVideo(v);b.textContent=added?"✓ Ajoutée à la playlist":"✓ Déjà dans la playlist";b.disabled=true;});
 }
+$("#discoveryYoutubeSearch").addEventListener("click",runDiscoveryYoutubeSearch);
+$("#discoveryYoutubeQuery").addEventListener("keydown",e=>{if(e.key==="Enter")runDiscoveryYoutubeSearch();});
+$("#discoveryPlaylistButton").addEventListener("click",showOnlinePlaylist);
 drawTitles([]);
 
 function videoEmbedFromInput(raw){
