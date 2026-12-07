@@ -573,23 +573,23 @@ async function searchFifouVideos(q){
  });
  const data=await response.json();
  if(!response.ok)throw new Error(data.error||"Recherche vidéo indisponible");
- return data.results||[];
+ return data;
 }
 async function runStory(){
  const q=$("#story").value.trim();if(!q){$("#story").focus();return;}
- $("#chatResults").innerHTML='<div class="bubble user">'+escapeHtml(q)+'</div><div class="bubble">FIFOU cherche sur YouTube et prépare les résultats Tokyvideo, puis retrouve les films et séries correspondants.</div><p class="empty">Recherche en cours…</p>';
+ $("#chatResults").innerHTML='<div class="bubble user">'+escapeHtml(q)+'</div><div class="bubble">FIFOU recherche séparément sur YouTube et Tokyvideo, puis dans le catalogue cinéma.</div><p class="empty">Recherche en cours…</p>';
  const tasks=await Promise.allSettled([searchFifouVideos(q),searchFilmCatalog(q)]);
- const videos=tasks[0].status==="fulfilled"?tasks[0].value:[];
+ const videoData=tasks[0].status==="fulfilled"?tasks[0].value:{};
+ const youtube=videoData.youtube||[];
+ const toky=videoData.tokyvideo||[];
  const films=tasks[1].status==="fulfilled"?tasks[1].value:[];
- activeVideoResults=videos;
+ activeVideoResults=youtube;
  if(films.length)drawTitles(films);
- const yt=videos.length?'<h3>Vidéos YouTube</h3><div class="result-list">'+videos.map((v,i)=>'<button type="button" class="candidate" data-video-result="'+i+'" style="width:100%;text-align:left"><span class="miniart">'+(v.thumbnail?'<img src="'+escapeHtml(v.thumbnail)+'" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:10px">':"▶")+'</span><span><strong>'+escapeHtml(v.title)+'</strong><small>'+escapeHtml(v.channel||"YouTube")+'</small><span>'+escapeHtml((v.description||"").slice(0,180))+'</span></span><span>▶ Lire</span></button>').join("")+'</div>':'<p class="empty">'+(tasks[0].status==="rejected"?escapeHtml(tasks[0].reason?.message||"Recherche YouTube non configurée."):"Aucune vidéo YouTube trouvée.")+'</p>';
- const tok='https://www.google.com/search?q='+encodeURIComponent('site:tokyvideo.com/video '+q);
- const tk='<h3>Recherche Tokyvideo</h3><div class="candidate"><strong>FIFOU a préparé la recherche Tokyvideo</strong><span>Ouvrir les résultats correspondants. Les liens vidéo pourront être lus dans le lecteur intégré si Tokyvideo autorise leur intégration.</span><a href="'+tok+'" target="_blank" rel="noopener">Voir les vidéos Tokyvideo ↗</a></div>';
+ const yt=youtube.length?'<h3>Vidéos YouTube</h3><div class="result-list">'+youtube.map((v,i)=>'<button type="button" class="candidate" data-video-result="'+i+'" style="width:100%;text-align:left"><span class="miniart">'+(v.thumbnail?'<img src="'+escapeHtml(v.thumbnail)+'" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:10px">':"▶")+'</span><span><strong>'+escapeHtml(v.title)+'</strong><small>'+escapeHtml(v.channel||"YouTube")+'</small><span>'+escapeHtml((v.description||"").slice(0,180))+'</span></span><span>▶ Lire</span></button>').join("")+'</div>':'<p class="empty">'+escapeHtml(videoData.youtube_error||(videoData.youtube_setup_required?"La clé API YouTube doit être ajoutée dans Supabase.":"Aucune vidéo YouTube trouvée."))+'</p>';
+ const tk=toky.length?'<h3>Vidéos Tokyvideo</h3><div class="result-list">'+toky.map(v=>'<div class="candidate"><span class="miniart">'+(v.thumbnail?'<img src="'+escapeHtml(v.thumbnail)+'" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:10px">':"▶")+'</span><span><strong>'+escapeHtml(v.title)+'</strong><small>Tokyvideo</small><span>'+escapeHtml((v.description||"").slice(0,160))+'</span><a href="'+escapeHtml(v.url)+'" target="_blank" rel="noopener">Ouvrir sur Tokyvideo ↗</a></span></div>').join("")+'</div>':'<p class="empty">'+escapeHtml(videoData.tokyvideo_error||"Aucun résultat Tokyvideo exploitable pour cette recherche.")+' <a href="https://www.google.com/search?q='+encodeURIComponent('site:tokyvideo.com/video '+q)+'" target="_blank" rel="noopener">Essayer la recherche web ↗</a></p>';
  const movieHtml=films.length?'<h3>Films et séries correspondants</h3><div class="result-list">'+films.slice(0,8).map((x,i)=>'<button class="candidate" data-title="'+i+'" style="width:100%;text-align:left"><span class="miniart">'+(x.image?'<img src="'+escapeHtml(x.image)+'" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:10px">':"")+'</span><span><strong>'+escapeHtml(x.title)+'</strong><small>'+escapeHtml(x.kind)+(x.year?" · "+escapeHtml(x.year):"")+'</small><span>'+escapeHtml(x.desc.slice(0,150))+'</span></span></button>').join("")+'</div>':'<p class="empty">'+(tasks[1].status==="rejected"?escapeHtml(tasks[1].reason?.message||"Catalogue cinéma indisponible."):"Aucun film ou série correspondant dans le catalogue.")+'</p>';
  $("#chatResults").innerHTML='<div class="bubble">Voici les résultats de FIFOU pour « '+escapeHtml(q)+' ».</div>'+yt+tk+movieHtml;
 }
-
 drawTitles([]);
 
 function videoEmbedFromInput(raw){
