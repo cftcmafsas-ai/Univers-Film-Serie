@@ -390,7 +390,8 @@ html,body,.shell,#app,main,section,footer{background-color:transparent!important
 <div class="personal-files-panel">
  <div class="personal-files-intro"><strong>＋ Ajouter mes propres films</strong><p>Sélectionnez des fichiers vidéo depuis votre appareil. Ils restent dans votre bibliothèque personnelle, séparée des résultats YouTube et Tokyvideo.</p>
  <label class="primary file-picker" for="personalVideoFiles">Choisir des vidéos depuis mes fichiers</label><input id="personalVideoFiles" type="file" accept="video/*,.mkv,.avi,.mov,.mp4,.webm" multiple>
- <p class="empty" id="personalFilesStatus" aria-live="polite">Formats pris en charge selon votre navigateur et votre appareil. Les fichiers restent stockés dans ce navigateur.</p></div>
+ <p class="empty" id="personalFilesStatus" aria-live="polite">Formats pris en charge selon votre navigateur et votre appareil. Les fichiers restent stockés dans ce navigateur.</p>
+ <p class="empty" id="personalStorageDiagnostic" aria-live="polite">Vérification du stockage local…</p></div>
  <div class="personal-series-tools">
   <h3>Mes dossiers et séries</h3>
   <div class="library-tools"><input id="personalNewFolder" placeholder="Nom du dossier (ex. Séries, Films…)"><button class="secondary" id="personalCreateFolder" type="button">＋ Créer le dossier</button></div>
@@ -783,7 +784,10 @@ function refreshPersonalFolderControls(){
 async function renderPersonalVideos(){
  const list=$("#personalVideoList");if(!list)return;
  try{
+  const db=await openPersonalVideoDb();
   const files=await personalVideoRequest("readonly","all");
+  const diagnostic=$("#personalStorageDiagnostic");
+  if(diagnostic)diagnostic.textContent="Diagnostic local : "+files.length+" vidéo(s) trouvée(s) · base "+db.name+" · version "+db.version+" · stockage de cette adresse uniquement.";
   let migrated=false;
   for(const f of files){
    if(!f.episodeLabel||f.season===undefined){
@@ -803,7 +807,7 @@ async function renderPersonalVideos(){
   list.querySelectorAll("[data-personal-play]").forEach(b=>b.onclick=()=>playPersonalVideo(Number(b.dataset.personalPlay)));
   list.querySelectorAll("[data-personal-delete]").forEach(b=>b.onclick=async()=>{if(!confirm("Retirer ce fichier de votre vidéothèque personnelle ?"))return;await personalVideoRequest("readwrite","delete",Number(b.dataset.personalDelete));renderPersonalVideos();});
   list.querySelectorAll("[data-personal-move]").forEach(s=>s.onchange=async()=>{if(!s.value)return;const id=Number(s.dataset.personalMove),item=await personalVideoRequest("readonly","get",id);if(!item)return;item.folderName=s.value;await personalVideoRequest("readwrite","update",item);renderPersonalVideos();});
- }catch(err){list.innerHTML='<p class="empty">'+escapeHtml(err.message||"Impossible de charger vos fichiers.")+'</p>';}
+ }catch(err){const diagnostic=$("#personalStorageDiagnostic");if(diagnostic)diagnostic.textContent="Diagnostic du stockage : échec d’ouverture de la vidéothèque ("+(err.message||"erreur inconnue")+"). Aucune donnée n’a été supprimée.";list.innerHTML='<p class="empty">'+escapeHtml(err.message||"Impossible de charger vos fichiers.")+'</p>';}
 }
 function formatPersonalVideoSize(bytes){if(bytes<1024*1024)return Math.round(bytes/1024)+" Ko";return (bytes/(1024*1024)).toFixed(1)+" Mo";}
 let personalCurrentVideoId=null;
