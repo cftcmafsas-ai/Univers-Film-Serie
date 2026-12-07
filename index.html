@@ -347,6 +347,15 @@ html,body,.shell,#app,main,section,footer{background-color:transparent!important
 #app .video-platform,#app .viewer-frame{border-color:rgba(255,255,255,.42)!important}
 #app .art img,#app .library-cover-art img,#app iframe,#app video{background:transparent!important}
 
+
+/* Sélection des plateformes : cartes-boutons fiables à la télécommande et au tactile */
+#modalRoot .dialog .platform-choice{width:100%!important;min-height:58px!important;display:flex!important;align-items:center!important;justify-content:space-between!important;gap:14px!important;padding:14px 16px!important;margin:0!important;text-align:left!important;border:1px solid rgba(255,255,255,.72)!important;border-radius:15px!important;cursor:pointer!important;pointer-events:auto!important;color:#19334b!important}
+#modalRoot .dialog .platform-choice strong{font-size:15px!important}
+#modalRoot .dialog .platform-choice-mark{font-size:12px!important;color:#6e8eaa!important;white-space:nowrap!important}
+#modalRoot .dialog .platform-choice[aria-pressed=true]{border-color:#b78bdc!important;box-shadow:0 0 0 2px rgba(183,139,220,.35),0 0 18px rgba(183,139,220,.28)!important}
+#modalRoot .dialog .platform-choice[aria-pressed=true] .platform-choice-mark{color:#8a5db6!important;font-weight:700!important}
+#modalRoot .dialog .platform-choice-list{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))!important;gap:10px!important}
+#modalRoot .dialog button{pointer-events:auto!important;touch-action:manipulation!important}
 </style>
 </head>
 <body><div class="shell">
@@ -573,8 +582,26 @@ function escapeHtml(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"
 const platformOptions=["Netflix","Prime Video","Apple TV+","Disney+","Max","Canal+","Paramount+","Arte","Molotov","YouTube","Tokyvideo","Dailymotion","Rakuten TV","Pluto TV","Vimeo","Twitch","TF1+","M6+","france.tv","INA","Crunchyroll"];
 function renderPlatforms(){
  let selected=[];try{selected=JSON.parse(localStorage.getItem("matv-platforms")||"[]")}catch{}
- showModal("Mes plateformes",'<p class="empty">Cochez les services auxquels vous êtes abonné(e). FIFOU pourra ensuite prioriser les titres inclus dans vos abonnements. Cette sélection ne connecte pas encore les comptes des plateformes.</p><div class="result-list">'+platformOptions.map(p=>'<label class="candidate" style="align-items:center"><input type="checkbox" class="platform-check" value="'+p+'" '+(selected.includes(p)?"checked":"")+' style="width:18px;height:18px"><strong>'+p+'</strong></label>').join("")+'</div><div class="actions"><button class="primary" id="savePlatforms">Enregistrer mes plateformes</button></div><p id="platformSaved" class="empty" aria-live="polite"></p>');
- $("#savePlatforms").onclick=()=>{const values=[...document.querySelectorAll(".platform-check:checked")].map(x=>x.value);localStorage.setItem("matv-platforms",JSON.stringify(values));$("#platformSaved").textContent="✓ Vos plateformes sont enregistrées sur cet appareil.";};
+ const chosen=new Set(selected);
+ const paint=()=>document.querySelectorAll("[data-platform-choice]").forEach(b=>{
+  const active=chosen.has(b.dataset.platformChoice);
+  b.setAttribute("aria-pressed",String(active));
+  b.classList.toggle("platform-choice-active",active);
+  const mark=b.querySelector(".platform-choice-mark");
+  if(mark)mark.textContent=active?"✓ Sélectionnée":"＋ Sélectionner";
+ });
+ showModal("Mes plateformes",'<p class="empty">Sélectionnez les services auxquels vous êtes abonné(e). Touchez une carte pour activer ou retirer une plateforme, puis enregistrez.</p><div class="result-list platform-choice-list">'+platformOptions.map(p=>'<button type="button" class="candidate platform-choice" data-platform-choice="'+escapeHtml(p)+'" aria-pressed="'+String(chosen.has(p))+'"><strong>'+escapeHtml(p)+'</strong><span class="platform-choice-mark">'+(chosen.has(p)?"✓ Sélectionnée":"＋ Sélectionner")+'</span></button>').join("")+'</div><div class="actions"><button class="primary" id="savePlatforms">Enregistrer mes plateformes</button></div><p id="platformSaved" class="empty" aria-live="polite"></p>');
+ document.querySelectorAll("[data-platform-choice]").forEach(b=>b.onclick=()=>{
+  const name=b.dataset.platformChoice;
+  if(chosen.has(name))chosen.delete(name);else chosen.add(name);
+  paint();
+  $("#platformSaved").textContent=chosen.size+" plateforme(s) sélectionnée(s).";
+ });
+ $("#savePlatforms").onclick=()=>{
+  const values=[...chosen];
+  localStorage.setItem("matv-platforms",JSON.stringify(values));
+  $("#platformSaved").textContent="✓ "+values.length+" plateforme(s) enregistrée(s) sur cet appareil.";
+ };
 }
 
 function openPreferences(){
