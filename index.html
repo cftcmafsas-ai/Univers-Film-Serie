@@ -850,15 +850,27 @@ async function convertCurrentPersonalVideo(){
  try{
   ffmpeg=await loadPersonalFFmpeg();if(personalConvertCancelled)return;
   ffmpeg.on("progress",({progress:p})=>{if(Number.isFinite(p))progress.value=Math.max(0,Math.min(100,Math.round(p*100)));});
-  status.textContent="Conversion en MP4 H.264/AAC… Gardez cette page ouverte.";
   await ffmpeg.writeFile(inputName,new Uint8Array(await item.file.arrayBuffer()));if(personalConvertCancelled)return;
-  const code=await ffmpeg.exec(["-i",inputName,"-map","0:v:0","-map","0:a?","-c:v","libx264","-preset","ultrafast","-crf","23","-c:a","aac","-b:a","128k","-movflags","+faststart","converted.mp4"]);
+  let remuxed=false;
+  status.textContent="Essai de conversion rapide sans réencodage…";
+  try{
+   const fastCode=await ffmpeg.exec(["-i",inputName,"-map","0:v:0","-map","0:a?","-c","copy","-movflags","+faststart","converted.mp4"]);
+   if(fastCode===0){const fastOutput=await ffmpeg.readFile("converted.mp4");remuxed=!!fastOutput&&fastOutput.length>0;}
+  }catch{remuxed=false;}
   if(personalConvertCancelled)return;
-  if(code!==0)throw new Error("Codec incompatible ou fichier endommagé.");
+  if(!remuxed){
+   try{await ffmpeg.deleteFile("converted.mp4");}catch{}
+   status.textContent="Réencodage MP4 H.264/AAC… Cette opération peut prendre du temps selon la durée et la taille.";
+   progress.value=0;
+   const code=await ffmpeg.exec(["-i",inputName,"-map","0:v:0","-map","0:a?","-c:v","libx264","-preset","ultrafast","-crf","23","-c:a","aac","-b:a","128k","-movflags","+faststart","converted.mp4"]);
+   if(code!==0)throw new Error("Codec incompatible ou fichier endommagé.");
+  }
+  if(personalConvertCancelled)return;
   const output=await ffmpeg.readFile("converted.mp4"),blob=new Blob([output],{type:"video/mp4"});
   if(!blob.size)throw new Error("Le MP4 obtenu est vide.");
   const name=item.name.replace(/\.[^.]+$/,"")+".converti.mp4";
-  const newId=await personalVideoRequest("readwrite","add",{...item,id:undefined,name,size:blob.size,type:"video/mp4",createdAt:Date.now(),file:blob,convertedFrom:item.name});
+  const {id:originalId,...copyFields}=item;
+  const newId=await personalVideoRequest("readwrite","add",{...copyFields,name,size:blob.size,type:"video/mp4",createdAt:Date.now(),file:blob,convertedFrom:item.name});
   status.textContent="Conversion terminée : une copie MP4 a été ajoutée. Le fichier original n’a pas été modifié.";
   progress.value=100;renderPersonalVideos();if(newId)await playPersonalVideo(newId);
  }catch(err){if(!personalConvertCancelled)status.textContent="Conversion impossible : "+(err&&err.message?err.message:"erreur inconnue")+". L’original est conservé.";}
