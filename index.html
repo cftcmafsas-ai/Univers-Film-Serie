@@ -587,14 +587,22 @@ async function fetchTitleDetails(item){
  return data;
 }
 function getOnlinePlaylist(){try{return JSON.parse(localStorage.getItem("matv-online-playlist")||"[]")}catch{return []}}
+function onlineVideoKey(item){
+ const source=item.source||(String(item.url||"").includes("tokyvideo.com")?"tokyvideo":"youtube");
+ const id=item.id||item.video_id||item.videoId||item.url||item.permalink||"";
+ return source+":"+String(id);
+}
 function saveOnlineVideo(item){
- const list=getOnlinePlaylist(),key=item.source+":"+item.id;
- if(list.some(x=>(x.source+":"+x.id)===key))return false;
- list.unshift({...item,savedAt:Date.now()});localStorage.setItem("matv-online-playlist",JSON.stringify(list));return true;
+ if(!item||!item.url)return false;
+ const normalized={...item,source:item.source||(String(item.url).includes("tokyvideo.com")?"tokyvideo":"youtube")};
+ const list=getOnlinePlaylist(),key=onlineVideoKey(normalized);
+ if(list.some(x=>onlineVideoKey(x)===key))return false;
+ list.unshift({...normalized,id:normalized.id||normalized.video_id||normalized.videoId||normalized.url,savedAt:Date.now()});
+ localStorage.setItem("matv-online-playlist",JSON.stringify(list));return true;
 }
 function showOnlinePlaylist(){
  const list=getOnlinePlaylist();
- showModal("Ma playlist",list.length?'<p class="empty">'+list.length+' vidéo(s) enregistrée(s). Les liens restent associés à leur plateforme d’origine.</p><div class="result-list">'+list.map((v,i)=>'<div class="candidate"><span class="miniart">'+(v.thumbnail?'<img src="'+escapeHtml(v.thumbnail)+'" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:10px">':"▶")+'</span><span><strong>'+escapeHtml(v.title||"Vidéo sans titre")+'</strong><small>'+escapeHtml(v.source==="youtube"?"YouTube":"Tokyvideo")+(v.channel?" · "+escapeHtml(v.channel):"")+'</small><span>'+escapeHtml((v.description||"").slice(0,160))+'</span><a href="'+escapeHtml(v.url)+'" target="_blank" rel="noopener">Ouvrir la vidéo ↗</a></span><button type="button" class="secondary" data-remove-online="'+i+'">Retirer</button></div>').join("")+'</div>':'<p class="empty">Votre playlist est vide. Pendant une recherche FIFOU, touchez « Ajouter à ma playlist » sur une vidéo YouTube ou Tokyvideo.</p>');
+ showModal("Ma playlist",list.length?'<p class="empty">'+list.length+' vidéo(s) enregistrée(s). Les liens restent associés à leur plateforme d’origine. Pour Tokyvideo, la lecture s’ouvre sur le site d’origine.</p><div class="result-list">'+list.map((v,i)=>'<div class="candidate"><span class="miniart">'+(v.thumbnail?'<img src="'+escapeHtml(v.thumbnail)+'" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:10px">':"▶")+'</span><span><strong>'+escapeHtml(v.title||"Vidéo sans titre")+'</strong><small>'+escapeHtml(v.source==="youtube"?"YouTube":"Tokyvideo")+(v.channel?" · "+escapeHtml(v.channel):"")+'</small><span>'+escapeHtml((v.description||"").slice(0,160))+'</span><a href="'+escapeHtml(v.url||"#")+'" target="_blank" rel="noopener">Lire sur '+(v.source==="youtube"?"YouTube":"Tokyvideo")+' ↗</a></span><button type="button" class="secondary" data-remove-online="'+i+'">Retirer</button></div>').join("")+'</div>':'<p class="empty">Votre playlist est vide. Pendant une recherche FIFOU, touchez « Ajouter à ma playlist » sur une vidéo YouTube ou Tokyvideo.</p>');
  document.querySelectorAll("[data-remove-online]").forEach(b=>b.onclick=()=>{const a=getOnlinePlaylist();a.splice(Number(b.dataset.removeOnline),1);localStorage.setItem("matv-online-playlist",JSON.stringify(a));showOnlinePlaylist();});
 }
 let activeVideoResults=[];
