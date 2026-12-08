@@ -438,100 +438,142 @@ html,body,.shell,#app,main,section,footer{background-color:transparent!important
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/tus-js-client@4/dist/tus.min.js"></script>
 <script>
-/* Compte et synchronisation privée Mon Univers TV */
-const tvSupabase = window.supabase.createClient(
- "https://rewjojndpvhabidkjbsj.supabase.co",
- "sb_publishable_K2MOVgx4w6XbRAPNAoqlQQ_EIJ7vdXT"
+/* Authentification et données privées centralisées dans Mon Univers */
+const TV_APP_SLUG="mon-univers-tv";
+const TV_VIDEO_MODULE="personal-videos";
+const tvSupabase=window.supabase.createClient(
+ "https://lsvfgknxxbhpsgptfxwt.supabase.co",
+ "sb_publishable_EOu9Iteyr3zDCkWOMGzSUA_-6SM04ZM",
+ {auth:{storage:window.sessionStorage,persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}}
 );
-let tvCurrentUser = null;
-let tvSyncTimer = null;
-let tvSyncInProgress = false;
-const tvStorageSet = Storage.prototype.setItem;
+let tvCurrentUser=null;
+let tvAccessLevel=null;
+let tvSessionMessage="";
+let tvSyncTimer=null;
+let tvSyncInProgress=false;
+const tvStorageSet=Storage.prototype.setItem;
 function tvSnapshot(){
  const out={};
  for(let i=0;i<localStorage.length;i++){
   const key=localStorage.key(i);
-  if(key && key.startsWith("matv-") && key!=="matv-catalog-cache" && key!=="matv-wallpaper"){
-   out[key]=localStorage.getItem(key);
-  }
+  if(key&&key.startsWith("matv-")&&key!=="matv-catalog-cache"&&key!=="matv-wallpaper")out[key]=localStorage.getItem(key);
  }
  return out;
 }
 async function tvPushSnapshot(){
- if(!tvCurrentUser || tvSyncInProgress)return;
+ if(!tvCurrentUser||!["admin","user"].includes(tvAccessLevel)||tvSyncInProgress)return;
  tvSyncInProgress=true;
  try{
-  const {error}=await tvSupabase.from("user_preferences").upsert({
-   user_id:tvCurrentUser.id,
-   preferences:tvSnapshot(),
-   updated_at:new Date().toISOString()
-  },{onConflict:"user_id"});
+  const {error}=await tvSupabase.from("app_preferences").upsert({
+   owner_id:tvCurrentUser.id,app_slug:TV_APP_SLUG,preference_key:"tv-state",
+   value:tvSnapshot(),updated_at:new Date().toISOString()
+  },{onConflict:"owner_id,app_slug,preference_key"});
   if(error)console.warn("Synchronisation Mon Univers TV:",error.message);
  }catch(error){console.warn("Synchronisation Mon Univers TV indisponible.",error)}
  finally{tvSyncInProgress=false}
 }
 function tvQueueSync(){
- if(!tvCurrentUser)return;
- clearTimeout(tvSyncTimer);
- tvSyncTimer=setTimeout(tvPushSnapshot,650);
+ if(!tvCurrentUser||!["admin","user"].includes(tvAccessLevel))return;
+ clearTimeout(tvSyncTimer);tvSyncTimer=setTimeout(tvPushSnapshot,650);
 }
 Storage.prototype.setItem=function(key,value){
  tvStorageSet.call(this,key,value);
- if(this===localStorage && typeof key==="string" && key.startsWith("matv-") && key!=="matv-catalog-cache" && key!=="matv-wallpaper")tvQueueSync();
+ if(this===localStorage&&typeof key==="string"&&key.startsWith("matv-")&&key!=="matv-catalog-cache"&&key!=="matv-wallpaper")tvQueueSync();
 };
 async function tvLoadSnapshot(){
  if(!tvCurrentUser)return;
- const {data,error}=await tvSupabase.from("user_preferences").select("preferences").eq("user_id",tvCurrentUser.id).maybeSingle();
- if(error){console.warn("Chargement des préférences:",error.message);return}
- if(data && data.preferences && typeof data.preferences==="object"){
-  Object.entries(data.preferences).forEach(([key,value])=>tvStorageSet.call(localStorage,key,value));
+ const {data,error}=await tvSupabase.from("app_preferences").select("value")
+  .eq("owner_id",tvCurrentUser.id).eq("app_slug",TV_APP_SLUG).eq("preference_key","tv-state").maybeSingle();
+ if(error){console.warn("Chargement des préférences Mon Univers TV:",error.message);return}
+ if(data&&data.value&&typeof data.value==="object"){
+  Object.entries(data.value).forEach(([key,value])=>tvStorageSet.call(localStorage,key,value));
   applyPreferences();applyWallpaper();
- }else{
-  await tvPushSnapshot();
+ }else await tvPushSnapshot();
+}
+async function tvUpsertVideoRecord(record){
+ if(!tvCurrentUser)throw new Error("Session Mon Univers absente.");
+ const payload={
+  file_name:record.file_name,file_size:Number(record.file_size)||0,mime_type:record.mime_type||"video/mp4",
+  folder_name:record.folder_name||"Sans dossier",series:record.series||null,season:record.season??null,
+  episode:record.episode??null,episode_label:record.episode_label||"Vidéo",
+  storage_path:record.storage_path,created_at:record.created_at||new Date().toISOString()
+ };
+ const {error}=await tvSupabase.from("app_records").upsert({
+  owner_id:tvCurrentUser.id,app_slug:TV_APP_SLUG,module_key:TV_VIDEO_MODULE,
+  record_key:record.storage_path,payload,updated_at:new Date().toISOString()
+ },{onConflict:"owner_id,app_slug,module_key,record_key"});
+ if(error)throw error;
+}
+async function tvListVideoRecords(){
+ if(!tvCurrentUser)return [];
+ const {data,error}=await tvSupabase.from("app_records").select("record_key,payload,created_at")
+  .eq("owner_id",tvCurrentUser.id).eq("app_slug",TV_APP_SLUG).eq("module_key",TV_VIDEO_MODULE).order("created_at",{ascending:true});
+ if(error)throw error;
+ return (data||[]).map(row=>({...row.payload,storage_path:row.record_key,created_at:row.payload?.created_at||row.created_at}));
+}
+async function tvDeleteVideoRecord(path){
+ if(!tvCurrentUser||!path)return;
+ const {error}=await tvSupabase.from("app_records").delete().eq("owner_id",tvCurrentUser.id)
+  .eq("app_slug",TV_APP_SLUG).eq("module_key",TV_VIDEO_MODULE).eq("record_key",path);
+ if(error)throw error;
+}
+function tvSetAccountState(){
+ const profile=document.querySelector("#profile");
+ if(profile)profile.title=tvCurrentUser?"Compte Mon Univers connecté":"Accès géré par Mon Univers";
+}
+async function tvApplyCentralSession(session){
+ if(!session?.user){
+  tvCurrentUser=null;tvAccessLevel=null;tvSetAccountState();return;
  }
+ if(tvCurrentUser?.id===session.user.id&&tvAccessLevel)return;
+ const {data:access,error}=await tvSupabase.from("app_access")
+  .select("access_level,managed_apps!inner(slug)")
+  .eq("user_id",session.user.id).eq("managed_apps.slug",TV_APP_SLUG).maybeSingle();
+ if(error||!access||!["admin","user","viewer"].includes(access.access_level)){
+  tvSessionMessage=error?.message||"Cette application n’est pas encore autorisée dans Mon Univers.";
+  tvCurrentUser=null;tvAccessLevel=null;
+  await tvSupabase.auth.signOut({scope:"local"});
+  tvSetAccountState();return;
+ }
+ tvCurrentUser=session.user;tvAccessLevel=access.access_level;tvSessionMessage="";
+ tvSetAccountState();
+ await tvLoadSnapshot();
+ if(typeof renderPersonalVideos==="function")await renderPersonalVideos();
 }
 function openTvAccount(){
  const connected=!!tvCurrentUser;
  showModal("Mon compte · Mon Univers TV",
-  '<p class="empty" id="tvAccountStatus">'+(connected?'Connecté : '+escapeHtml(tvCurrentUser.email||"compte actif"):'Connectez-vous ou créez votre compte pour retrouver votre bibliothèque sur vos appareils.')+'</p>'+
-  '<label class="candidate" style="display:block">Adresse e-mail<input id="tvAccountEmail" type="email" autocomplete="email" placeholder="vous@exemple.fr" style="display:block;width:100%;margin-top:8px;padding:12px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink)"></label>'+
-  '<label class="candidate" style="display:block">Mot de passe<input id="tvAccountPassword" type="password" autocomplete="current-password" placeholder="8 caractères minimum" style="display:block;width:100%;margin-top:8px;padding:12px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink)"></label>'+
-  '<div class="actions"><button class="primary" id="tvSignIn">Se connecter</button><button class="secondary" id="tvSignUp">Créer mon compte</button>'+(connected?'<button class="secondary" id="tvSignOut">Se déconnecter</button>':'')+'</div>'+
+  '<p class="empty" id="tvAccountStatus">'+(connected?'Connecté à Mon Univers : '+escapeHtml(tvCurrentUser.email||"compte actif"):'La connexion, les comptes et les autorisations sont gérés exclusivement par Mon Univers.')+'</p>'+
+  (tvSessionMessage?'<p class="empty" role="status">'+escapeHtml(tvSessionMessage)+'</p>':'')+
+  '<div class="actions"><button class="primary" id="tvOpenMonUnivers">Ouvrir Mon Univers</button>'+(connected?'<button class="secondary" id="tvSignOut">Se déconnecter</button>':'')+'</div>'+
   '<p class="empty" id="tvAccountFeedback" aria-live="polite"></p>');
  const feedback=$("#tvAccountFeedback");
- const credentials=()=>({email:$("#tvAccountEmail").value.trim(),password:$("#tvAccountPassword").value});
- $("#tvSignIn").onclick=async()=>{
-  const {email,password}=credentials();
-  if(!email||!password){feedback.textContent="Saisissez votre adresse e-mail et votre mot de passe.";return}
-  feedback.textContent="Connexion…";
-  const {error}=await tvSupabase.auth.signInWithPassword({email,password});
-  feedback.textContent=error?error.message:"Connexion réussie.";
-  if(!error){closeModalPage();await tvLoadSnapshot()}
- };
- $("#tvSignUp").onclick=async()=>{
-  const {email,password}=credentials();
-  if(!email||password.length<8){feedback.textContent="Saisissez une adresse e-mail et un mot de passe d’au moins 8 caractères.";return}
-  feedback.textContent="Création du compte…";
-  const {data,error}=await tvSupabase.auth.signUp({email,password});
-  if(error){feedback.textContent=error.message;return}
-  feedback.textContent=data.session?"Compte créé et connecté.":"Compte créé. Vérifiez votre boîte e-mail pour confirmer l’inscription.";
-  if(data.session){closeModalPage();await tvLoadSnapshot()}
- };
+ $("#tvOpenMonUnivers").onclick=()=>{window.top.location.assign("https://mon-univers.rodolphetorrestirado.com/");};
  const signOut=$("#tvSignOut");
- if(signOut)signOut.onclick=async()=>{const {error}=await tvSupabase.auth.signOut();feedback.textContent=error?error.message:"Vous êtes déconnecté."};
+ if(signOut)signOut.onclick=async()=>{const {error}=await tvSupabase.auth.signOut({scope:"local"});feedback.textContent=error?error.message:"Déconnecté de Mon Univers.";};
 }
 $("#profile").onclick=openTvAccount;
-tvSupabase.auth.getSession().then(async({data})=>{
- tvCurrentUser=data.session?.user||null;
- $("#profile").title=tvCurrentUser?"Compte connecté":"Mon compte";
- if(tvCurrentUser){await tvLoadSnapshot();if(typeof renderPersonalVideos==="function")await renderPersonalVideos();}
+window.addEventListener("message",async event=>{
+ let host="";try{host=new URL(event.origin).hostname.replace(/^www\./,"")}catch{return}
+ if(host!=="mon-univers.rodolphetorrestirado.com"||event.source!==window.parent||event.data?.type!=="MU_CENTRAL_SIGNOUT")return;
+ try{await tvSupabase.auth.signOut({scope:"local"})}catch(error){console.warn("Déconnexion centrale Mon Univers TV",error)}
+ tvCurrentUser=null;tvAccessLevel=null;tvSetAccountState();
 });
-tvSupabase.auth.onAuthStateChange((_event,session)=>{
- tvCurrentUser=session?.user||null;
- $("#profile").title=tvCurrentUser?"Compte connecté":"Mon compte";
- if(tvCurrentUser&&typeof renderPersonalVideos==="function")setTimeout(()=>renderPersonalVideos(),0);
-});
-
+(async()=>{
+ try{
+  const hash=new URLSearchParams(location.hash.replace(/^#/,""));
+  const tokenHash=hash.get("token_hash"),tokenType=hash.get("type");
+  if(tokenHash&&tokenType==="magiclink"){
+   const {error}=await tvSupabase.auth.verifyOtp({token_hash:tokenHash,type:"magiclink"});
+   history.replaceState(null,"",location.pathname+location.search);
+   if(error)throw error;
+  }
+  const {data,error}=await tvSupabase.auth.getSession();
+  if(error)throw error;
+  await tvApplyCentralSession(data.session);
+ }catch(error){tvSessionMessage=error?.message||"Connexion centrale impossible.";console.warn("Session Mon Univers TV:",error);tvSetAccountState();}
+})();
+tvSupabase.auth.onAuthStateChange((_event,session)=>{setTimeout(()=>tvApplyCentralSession(session),0);});
 </script>
 <script>
 const demo=[
