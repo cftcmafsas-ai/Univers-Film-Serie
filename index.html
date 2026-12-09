@@ -406,6 +406,36 @@ input::placeholder,textarea::placeholder{color:rgba(255,255,255,.78)!important;o
 #app #myfiles .personal-files-intro,
 #app #myfiles .personal-video-card{padding-left:0!important;padding-right:0!important}
 
+
+
+/* ENCADREMENTS — rose fluo électrique sur toute l'interface */
+:root{--electric-a:#ff35d3;--electric-b:#ff00a8}
+#app *,#modalRoot *{
+  border-color:#ff35d3!important;
+}
+#app .hero,#app .tile,#app .poster,#app .fifou-intro,#app .chat,
+#app .candidate,#app .folder-card,#app .library-cover,#app .private-space,
+#app .video-platform,#app .viewer-frame,#app .personal-files-panel,
+#app .personal-files-intro,#app .personal-player,#app .personal-video-card,
+#app .personal-series-tools,#app .personal-folder-chip,#app .video-frame,
+#app .library-tools,#app .library-tools input,#app input,#app select,
+#app textarea,#app .prompt,#app .secondary,#app .primary,
+#modalRoot .dialog,#modalRoot .dialog .candidate,
+#modalRoot .dialog .folder-card,#modalRoot .dialog .library-cover,
+#modalRoot .dialog .private-space,#modalRoot .dialog .platform-choice,
+#modalRoot .dialog input,#modalRoot .dialog select,#modalRoot .dialog textarea,
+#modalRoot .dialog .actions button,#modalRoot .dialog .library-tools button{
+  border-color:#ff35d3!important;
+  box-shadow:0 0 0 1px rgba(255,53,211,.78),
+             0 0 12px rgba(255,0,168,.62),
+             inset 0 0 8px rgba(255,53,211,.12)!important;
+}
+#app .personal-files-panel,#app .personal-files-intro,
+#app .personal-player,#app .personal-video-card,
+#app .personal-series-tools,#app .personal-folder-chip{
+  background:transparent!important;
+}
+
 </style>
 </head>
 <body><div class="shell">
