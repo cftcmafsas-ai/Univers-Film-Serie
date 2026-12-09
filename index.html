@@ -371,6 +371,41 @@ html,body,.shell,#app,main,section,footer{background-color:transparent!important
 :root{color-scheme:dark;--ink:#fff!important;--muted:rgba(255,255,255,.88)!important}
 body,body *{color:#fff!important}
 input::placeholder,textarea::placeholder{color:rgba(255,255,255,.78)!important;opacity:1!important}
+
+
+/* MES FICHIERS VIDEO — cadre et sous-surfaces totalement transparents */
+#app #myfiles .personal-files-panel,
+#app #myfiles .personal-files-intro,
+#app #myfiles .personal-player,
+#app #myfiles .personal-video-card,
+#app #myfiles .personal-series-tools,
+#app #myfiles .personal-folder-chip,
+#app #myfiles .library-tools,
+#app #myfiles .library-tools input,
+#app #myfiles .folder-select{
+  background:transparent!important;
+  background-color:transparent!important;
+  background-image:none!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+  box-shadow:none!important;
+  border-color:transparent!important;
+}
+#app #myfiles .personal-files-panel:before,
+#app #myfiles .personal-files-panel:after,
+#app #myfiles .personal-files-intro:before,
+#app #myfiles .personal-files-intro:after,
+#app #myfiles .personal-video-card:before,
+#app #myfiles .personal-video-card:after{
+  content:none!important;
+  display:none!important;
+  background:transparent!important;
+  box-shadow:none!important;
+}
+#app #myfiles .personal-files-panel{padding:0!important}
+#app #myfiles .personal-files-intro,
+#app #myfiles .personal-video-card{padding-left:0!important;padding-right:0!important}
+
 </style>
 </head>
 <body><div class="shell">
