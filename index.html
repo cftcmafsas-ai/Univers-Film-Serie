@@ -366,6 +366,11 @@ html,body,.shell,#app,main,section,footer{background-color:transparent!important
 /* Bibliothèque personnelle : dossiers de séries et lecture enchaînée */
 .personal-series-tools{padding:16px 0;border-top:1px solid rgba(145,177,204,.25);border-bottom:1px solid rgba(145,177,204,.25)}
 .personal-folder-list{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.personal-folder-chip{border:1px solid rgba(145,177,204,.4);border-radius:14px;padding:8px 12px;background:transparent;color:var(--ink)}.personal-folder-chip[aria-pressed=true]{border-color:#a98ad8;box-shadow:0 0 0 1px #a98ad8}.personal-video-group{margin:12px 0 20px}.personal-video-group h4{margin:12px 0 8px}.personal-video-card{flex-wrap:wrap}.personal-episode-tag{font-size:12px;color:#6d8ca8}.personal-video-card .personal-video-meta{flex:1 1 180px}
+
+/* Contraste TV : tous les textes restent blancs sur le fond photographique. */
+:root{color-scheme:dark;--ink:#fff!important;--muted:rgba(255,255,255,.88)!important}
+body,body *{color:#fff!important}
+input::placeholder,textarea::placeholder{color:rgba(255,255,255,.78)!important;opacity:1!important}
 </style>
 </head>
 <body><div class="shell">
