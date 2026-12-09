@@ -436,6 +436,21 @@ input::placeholder,textarea::placeholder{color:rgba(255,255,255,.78)!important;o
   background:transparent!important;
 }
 
+
+/* Finition demandée : suppression du trait du pied de page et cadre YouTube arrondi */
+footer{border-top:0!important;border-color:transparent!important}
+.youtube-discovery-panel{
+ display:block!important;
+ width:100%;
+ padding:22px!important;
+ border:1px solid #ff35d3!important;
+ border-radius:28px!important;
+ overflow:hidden;
+ box-shadow:0 0 0 1px rgba(255,53,211,.78),0 0 15px rgba(255,0,168,.62),inset 0 0 8px rgba(255,53,211,.12)!important;
+}
+.youtube-discovery-panel h3{margin:0 0 10px!important}
+.youtube-discovery-panel .viewer-search{display:flex;gap:10px;flex-wrap:wrap}
+.youtube-discovery-panel #discoveryYoutubeQuery{min-width:0;flex:1 1 260px;border-radius:16px!important}
 </style>
 </head>
 <body><div class="shell">
@@ -488,7 +503,7 @@ input::placeholder,textarea::placeholder{color:rgba(255,255,255,.78)!important;o
 <button class="video-platform" type="button" data-platform="M6+" data-platform-url="https://www.m6.fr/"><strong>M6+</strong><small>Programmes et replay</small></button>
 <button class="video-platform" type="button" data-platform="INA" data-platform-url="https://www.ina.fr/"><strong>INA</strong><small>Archives audiovisuelles</small></button>
 </div>
-<div class="library-tools" style="margin:18px 0">
+<div class="library-tools youtube-discovery-panel" style="margin:18px 0">
  <h3>Rechercher un film ou une vidéo sur YouTube</h3>
  <p class="empty">Écris le titre recherché. FIFOU retrouve les vidéos YouTube, puis tu peux les lire ou les ajouter directement à ta playlist Mon Appli TV.</p>
  <div class="viewer-search"><input id="discoveryYoutubeQuery" type="search" placeholder="Titre du film, série ou vidéo à rechercher…"><button class="primary" id="discoveryYoutubeSearch">Rechercher sur YouTube</button><button class="secondary" id="discoveryPlaylistButton">Ma playlist</button></div>
@@ -502,7 +517,7 @@ input::placeholder,textarea::placeholder{color:rgba(255,255,255,.78)!important;o
 <div class="fifou-intro"><div class="fifou-mark"><span class="orb" style="width:30px;height:30px"></span> FIFOU</div><h2>FIFOU est là pour vous aider.</h2><p>Décrivez ce que vous cherchez : FIFOU vous aide à retrouver des films, des séries et des vidéos, à organiser votre vidéothèque et à lancer vos lectures.</p><textarea id="story" class="prompt" placeholder="Tapez le titre d’un film, d’une série, un acteur ou décrivez une scène…"></textarea><div class="actions"><button class="primary" id="voiceSearch" type="button">🎙 Parler à FIFOU</button><button class="secondary" id="findStory">✦ Rechercher</button></div><p id="voiceStatus" class="empty" aria-live="polite">Vous pouvez écrire ou utiliser le micro si votre appareil le permet.</p></div>
 <div class="chat"><div class="chat-top"><strong>Conversation avec FIFOU</strong><span class="status">Recherche de films</span></div><div class="bubble">Bonjour ! Je suis FIFOU. Décrivez-moi ce dont vous vous souvenez, même si ce sont des détails incomplets. Je vais chercher des titres possibles et vous aider à affiner la recherche.</div><div id="chatResults"><div class="empty">Votre recherche et les pistes possibles apparaîtront ici.</div></div></div>
 </section>
-</main><footer>MON APPLI TV · FIFOU · Catalogue TMDB et disponibilités indicatives en France. <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDB</a> · This product uses the TMDB API but is not endorsed or certified by TMDB.</footer>
+</main><footer><a href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDB</a> · This product uses the TMDB API but is not endorsed or certified by TMDB.</footer>
 </div>
 <div id="modalRoot"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
