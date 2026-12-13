@@ -2,8 +2,8 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#f5f8fc"><meta name="description" content="Mon Appli TV — votre espace cinéma et streaming intelligent avec FIFOU.">
-<title>Mon Appli TV · FIFOU</title>
+<meta name="theme-color" content="#f5f8fc"><meta name="description" content="Univers films et séries — votre espace cinéma et streaming intelligent avec FIFOU.">
+<title>Univers films et séries · FIFOU</title>
 <style>
 :root{color-scheme:light;--bg:#f4f7fb;--paper:rgba(255,255,255,.78);--white:#fff;--ink:#243449;--muted:#75869a;--line:rgba(111,139,166,.18);--blue:#8eb8df;--cyan:#b6e4ed;--lav:#d9d9f3;--shadow:0 18px 55px rgba(90,119,150,.12);--r:24px}
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:radial-gradient(ellipse at 82% 0%,rgba(196,225,244,.6),transparent 38%),radial-gradient(ellipse at 4% 28%,rgba(221,222,247,.5),transparent 34%),var(--bg);min-height:100vh}
@@ -509,12 +509,12 @@ footer{border-top:0!important;border-color:transparent!important}
 </div>
 <div class="library-tools youtube-discovery-panel" style="margin:18px 0">
  <h3>Rechercher un film ou une vidéo sur YouTube</h3>
- <p class="empty">Écris le titre recherché. FIFOU retrouve les vidéos YouTube, puis tu peux les lire ou les ajouter directement à ta playlist Mon Appli TV.</p>
+ <p class="empty">Écris le titre recherché. FIFOU retrouve les vidéos YouTube, puis tu peux les lire ou les ajouter directement à ta playlist Univers films et séries.</p>
  <div class="viewer-search"><input id="discoveryYoutubeQuery" type="search" placeholder="Titre du film, série ou vidéo à rechercher…"><button class="primary" id="discoveryYoutubeSearch">Rechercher sur YouTube</button><button class="secondary" id="discoveryPlaylistButton">Ma playlist</button></div>
  <div id="discoveryYoutubeResults" aria-live="polite"><p class="empty">Les résultats YouTube apparaîtront ici.</p></div>
 </div>
-<div id="videoViewer"><div class="section-head"><div><h2 id="viewerTitle">Lecteur intégré</h2><p>Les services compatibles s’affichent ici sans quitter Mon Appli TV.</p></div></div>
-<div class="viewer-search"><input id="videoQuery" type="search" placeholder="Collez le lien d’une vidéo YouTube, Dailymotion, Vimeo ou Tokyvideo…"><button class="primary" id="videoSearchButton">Lire dans Mon Appli TV</button><button class="secondary" id="videoCloseButton">Fermer le lecteur</button></div>
+<div id="videoViewer"><div class="section-head"><div><h2 id="viewerTitle">Lecteur intégré</h2><p>Les services compatibles s’affichent ici sans quitter Univers films et séries.</p></div></div>
+<div class="viewer-search"><input id="videoQuery" type="search" placeholder="Collez le lien d’une vidéo YouTube, Dailymotion, Vimeo ou Tokyvideo…"><button class="primary" id="videoSearchButton">Lire dans Univers films et séries</button><button class="secondary" id="videoCloseButton">Fermer le lecteur</button></div>
 <div class="viewer-frame"><iframe id="platformFrame" title="Lecteur vidéo intégré" src="about:blank" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
 <p class="viewer-note" id="viewerNote">.</p></div></section>
 <section class="fifou" id="fifou">
@@ -527,7 +527,7 @@ footer{border-top:0!important;border-color:transparent!important}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/tus-js-client@4/dist/tus.min.js"></script>
 <script>
-/* Compte et synchronisation privée Mon Appli TV */
+/* Compte et synchronisation privée Univers films et séries */
 const tvSupabase = window.supabase.createClient(
  "https://rewjojndpvhabidkjbsj.supabase.co",
  "sb_publishable_K2MOVgx4w6XbRAPNAoqlQQ_EIJ7vdXT"
@@ -555,8 +555,8 @@ async function tvPushSnapshot(){
    preferences:tvSnapshot(),
    updated_at:new Date().toISOString()
   },{onConflict:"user_id"});
-  if(error)console.warn("Synchronisation Mon Appli TV:",error.message);
- }catch(error){console.warn("Synchronisation Mon Appli TV indisponible.",error)}
+  if(error)console.warn("Synchronisation Univers films et séries:",error.message);
+ }catch(error){console.warn("Synchronisation Univers films et séries indisponible.",error)}
  finally{tvSyncInProgress=false}
 }
 function tvQueueSync(){
@@ -581,7 +581,7 @@ async function tvLoadSnapshot(){
 }
 function openTvAccount(){
  const connected=!!tvCurrentUser;
- showModal("Mon compte · Mon Appli TV",
+ showModal("Mon compte · Univers films et séries",
   '<p class="empty" id="tvAccountStatus">'+(connected?'Connecté : '+escapeHtml(tvCurrentUser.email||"compte actif"):'Connectez-vous ou créez votre compte pour retrouver votre bibliothèque sur vos appareils.')+'</p>'+
   '<label class="candidate" style="display:block">Adresse e-mail<input id="tvAccountEmail" type="email" autocomplete="email" placeholder="vous@exemple.fr" style="display:block;width:100%;margin-top:8px;padding:12px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink)"></label>'+
   '<label class="candidate" style="display:block">Mot de passe<input id="tvAccountPassword" type="password" autocomplete="current-password" placeholder="8 caractères minimum" style="display:block;width:100%;margin-top:8px;padding:12px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink)"></label>'+
@@ -873,7 +873,7 @@ document.addEventListener("click",e=>{
  $("#viewerTitle").textContent=item.title+" · YouTube";
  $("#videoQuery").value=item.url;
  $("#platformFrame").src="https://www.youtube-nocookie.com/embed/"+encodeURIComponent(item.id);
- $("#viewerNote").textContent="Lecture YouTube intégrée dans Mon Appli TV. Si le propriétaire de la vidéo interdit l’intégration, ouvre-la sur YouTube.";
+ $("#viewerNote").textContent="Lecture YouTube intégrée dans Univers films et séries. Si le propriétaire de la vidéo interdit l’intégration, ouvre-la sur YouTube.";
  $("#videoViewer").scrollIntoView({behavior:"smooth",block:"start"});
 });
 document.addEventListener("click",async e=>{
@@ -899,7 +899,7 @@ document.addEventListener("click",async e=>{
  }catch(err){box.innerHTML='<p class="empty">'+escapeHtml(err.message||"Impossible de charger cette fiche.")+'</p>';}
 });
 document.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-page]").forEach(x=>x.classList.toggle("active",x===b));if(b.dataset.page==="library")renderLibrary();else if(b.dataset.page==="myfiles"){renderPersonalVideos();$("#myfiles").scrollIntoView({behavior:"smooth"});}else if(b.dataset.page==="services")renderPlatforms();else if(b.dataset.page==="video")$("#video").scrollIntoView({behavior:"smooth"});else $("#discover").scrollIntoView({behavior:"smooth"});});
-$("#profile").onclick=()=>showModal("Compte Mon Appli TV","<p>La création de comptes personnels avec mot de passe sera activée après le branchement du service d’authentification sécurisé. Pour le moment, les listes et préférences de cette maquette restent enregistrées uniquement sur cet appareil.</p>");
+$("#profile").onclick=()=>showModal("Compte Univers films et séries","<p>La création de comptes personnels avec mot de passe sera activée après le branchement du service d’authentification sécurisé. Pour le moment, les listes et préférences de cette maquette restent enregistrées uniquement sur cet appareil.</p>");
 $("#globalSearch").addEventListener("keydown",e=>{if(e.key==="Enter"){const q=e.target.value.trim();if(q){$("#story").value=q;$("#fifou").scrollIntoView({behavior:"smooth"});runStory();}}});
 
 function getSaved(){try{return JSON.parse(localStorage.getItem("matv-list")||"[]")}catch{return []}}
@@ -917,7 +917,7 @@ function renderLibrary(){
  const favCards=favorites.map((t,i)=>'<div class="library-cover-wrap" style="position:relative">'+libraryCover(t,"♥ Favori",i)+'<button class="secondary remove-fav" data-title="'+escapeHtml(t)+'" style="margin-top:6px;width:100%">Retirer des favoris</button></div>').join("");
  const savedCards=saved.map((t,i)=>'<div class="library-cover-wrap" style="position:relative">'+libraryCover(t,"À regarder",i)+'<button class="secondary remove-saved" data-index="'+i+'" style="margin-top:6px;width:100%">Retirer de la liste</button></div>').join("");
  showModal("Ma bibliothèque",'<p class="empty">Vos films, vos favoris et vos collections présentés en mosaïque.</p><div class="library-tools"><input id="newFolderName" placeholder="Nom du nouveau dossier"><button class="primary" id="createFolder">＋ Créer un dossier</button></div><h3>Mes dossiers</h3><div class="folder-grid">'+(folderCards||'<p class="empty">Aucun dossier. Créez votre première collection.</p>')+'</div><div class="private-space"><strong>◈ Espace privé · Cinéma LGBTQ+</strong><p class="empty">Plateformes et sélections LGBTQ+ réunies dans cet espace discret de votre bibliothèque.</p><button class="secondary" id="openLgbtSpace">Ouvrir l’espace</button></div><h3>♥ Mes favoris ('+favorites.length+')</h3>'+(favCards?'<div class="library-mosaic">'+favCards+'</div>':'<p class="empty">Vos films favoris apparaîtront ici sous forme de jaquettes.</p>')+'<h3>Ma liste à voir ('+saved.length+')</h3>'+(savedCards?'<div class="library-mosaic">'+savedCards+'</div>':'<p class="empty">Les films ajoutés à votre liste apparaîtront ici en mosaïque.</p>')+(saved.length?'<div class="actions"><button class="secondary" id="clearSaved">Vider la liste à voir</button></div>':""));
- const privateButton=$("#openLgbtSpace");if(privateButton)privateButton.onclick=()=>showModal("Espace privé · Cinéma LGBTQ+","<p>Votre espace cinéma LGBTQ+ reste dans l’application. Les services de lecture apparaîtront ici lorsqu’une intégration officielle permettra de lire leurs contenus sans quitter Mon Appli TV.</p><div class=\"result-list\"><div class=\"candidate\"><strong>Films LGBTQ+</strong><span>Catalogue et lecteur intégré à connecter.</span></div><div class=\"candidate\"><strong>Séries LGBTQ+</strong><span>Catalogue et lecteur intégré à connecter.</span></div><div class=\"candidate\"><strong>Documentaires LGBTQ+</strong><span>Catalogue et lecteur intégré à connecter.</span></div></div>");
+ const privateButton=$("#openLgbtSpace");if(privateButton)privateButton.onclick=()=>showModal("Espace privé · Cinéma LGBTQ+","<p>Votre espace cinéma LGBTQ+ reste dans l’application. Les services de lecture apparaîtront ici lorsqu’une intégration officielle permettra de lire leurs contenus sans quitter Univers films et séries.</p><div class=\"result-list\"><div class=\"candidate\"><strong>Films LGBTQ+</strong><span>Catalogue et lecteur intégré à connecter.</span></div><div class=\"candidate\"><strong>Séries LGBTQ+</strong><span>Catalogue et lecteur intégré à connecter.</span></div><div class=\"candidate\"><strong>Documentaires LGBTQ+</strong><span>Catalogue et lecteur intégré à connecter.</span></div></div>");
  $("#createFolder").onclick=()=>{const name=$("#newFolderName").value.trim();if(!name)return;const a=getFolders();if(a.some(n=>n.toLowerCase()===name.toLowerCase())){$("#newFolderName").value="";return;}a.push(name);localStorage.setItem("matv-folders",JSON.stringify(a));renderLibrary();};
  document.querySelectorAll(".remove-saved").forEach(b=>b.onclick=()=>{const a=getSaved();a.splice(+b.dataset.index,1);localStorage.setItem("matv-list",JSON.stringify(a));renderLibrary()});
  document.querySelectorAll(".remove-fav").forEach(b=>b.onclick=()=>{const a=getFavorites().filter(t=>t!==b.dataset.title);localStorage.setItem("matv-favorites",JSON.stringify(a));renderLibrary()});
@@ -958,7 +958,7 @@ async function personalVideoRequest(mode,action,value){
  });
 }
 async function uploadPersonalVideoToCloud(item,statusNode){
- if(!tvCurrentUser)throw new Error("Connectez-vous à Mon Appli TV avant d’envoyer une vidéo dans le cloud.");
+ if(!tvCurrentUser)throw new Error("Connectez-vous à Univers films et séries avant d’envoyer une vidéo dans le cloud.");
  if(!window.tus||!window.tus.Upload)throw new Error("Le module d’envoi sécurisé n’a pas été chargé. Rechargez l’application.");
  if(item.cloudStoragePath)return item.cloudStoragePath;
  const safeName=item.name.replace(/[^a-zA-Z0-9._-]+/g,"_").slice(-120)||"video.mp4";
@@ -1143,7 +1143,7 @@ $("#personalAirPlayButton").onclick=async()=>{
  if(player.src.startsWith("blob:")){
   const item=personalCurrentItem;
   if(!item){status.textContent="Sélectionnez une vidéo.";return;}
-  if(!tvCurrentUser){status.textContent="Connectez-vous à Mon Appli TV pour envoyer cette vidéo dans votre cloud privé.";return;}
+  if(!tvCurrentUser){status.textContent="Connectez-vous à Univers films et séries pour envoyer cette vidéo dans votre cloud privé.";return;}
   status.textContent="Préparation de l’envoi vers votre cloud privé…";
   try{
    const path=await uploadPersonalVideoToCloud(item,status);
@@ -1157,7 +1157,7 @@ $("#personalAirPlayButton").onclick=async()=>{
   try{player.webkitShowPlaybackTargetPicker();status.textContent="Sélectionnez votre Apple TV dans le menu AirPlay. Si la lecture s’interrompt, ce navigateur ne parvient pas à transmettre ce fichier local directement.";}
   catch(err){status.textContent="AirPlay n’a pas pu démarrer : "+(err.message||"fonction indisponible")+". Vérifiez que Safari et l’Apple TV sont sur le même Wi-Fi.";}
  }else{
-  status.textContent="Ce navigateur ne propose pas le sélecteur AirPlay. Ouvrez Mon Appli TV dans Safari sur un appareil Apple compatible, avec l’Apple TV sur le même réseau Wi-Fi.";
+  status.textContent="Ce navigateur ne propose pas le sélecteur AirPlay. Ouvrez Univers films et séries dans Safari sur un appareil Apple compatible, avec l’Apple TV sur le même réseau Wi-Fi.";
  }
 };
 $("#personalCreateFolder").onclick=()=>{
@@ -1186,7 +1186,7 @@ $("#personalVideoPlayer").addEventListener("ended",async()=>{
 });
 $("#personalVideoPlayer").addEventListener("error",()=>{
  const note=$("#personalPlayerNote");
- if(note)note.textContent="Lecture impossible : le navigateur ne reconnaît pas le format ou le codec de ce fichier. Pour le lire dans Mon Appli TV, convertissez une copie en MP4 (H.264 + AAC). Le fichier AVI original reste dans votre vidéothèque.";
+ if(note)note.textContent="Lecture impossible : le navigateur ne reconnaît pas le format ou le codec de ce fichier. Pour le lire dans Univers films et séries, convertissez une copie en MP4 (H.264 + AAC). Le fichier AVI original reste dans votre vidéothèque.";
 });
 $("#personalVideoFiles").addEventListener("change",async e=>{
  const files=[...e.target.files||[]];if(!files.length)return;
