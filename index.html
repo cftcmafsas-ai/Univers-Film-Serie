@@ -527,99 +527,93 @@ footer{border-top:0!important;border-color:transparent!important}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/tus-js-client@4/dist/tus.min.js"></script>
 <script>
-/* Compte et synchronisation privée Univers films et séries */
-const tvSupabase = window.supabase.createClient(
- "https://rewjojndpvhabidkjbsj.supabase.co",
- "sb_publishable_K2MOVgx4w6XbRAPNAoqlQQ_EIJ7vdXT"
+/* Session et préférences centralisées dans Univers. */
+const tvSupabase=window.supabase.createClient(
+ "https://lsvfgknxxbhpsgptfxwt.supabase.co",
+ "sb_publishable_EOu9Iteyr3zDCkWOMGzSUA_-6SM04ZM",
+ {auth:{storage:window.sessionStorage,persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}
 );
-let tvCurrentUser = null;
-let tvSyncTimer = null;
-let tvSyncInProgress = false;
-const tvStorageSet = Storage.prototype.setItem;
+let tvCurrentUser=null,tvSyncTimer=null,tvSyncInProgress=false;
+const tvStorageSet=Storage.prototype.setItem;
 function tvSnapshot(){
  const out={};
  for(let i=0;i<localStorage.length;i++){
   const key=localStorage.key(i);
-  if(key && key.startsWith("matv-") && key!=="matv-catalog-cache" && key!=="matv-wallpaper"){
-   out[key]=localStorage.getItem(key);
-  }
+  if(key&&key.startsWith("matv-")&&key!=="matv-catalog-cache"&&key!=="matv-wallpaper")out[key]=localStorage.getItem(key);
  }
  return out;
 }
 async function tvPushSnapshot(){
- if(!tvCurrentUser || tvSyncInProgress)return;
+ if(!tvCurrentUser||tvSyncInProgress)return;
  tvSyncInProgress=true;
  try{
-  const {error}=await tvSupabase.from("user_preferences").upsert({
-   user_id:tvCurrentUser.id,
-   preferences:tvSnapshot(),
-   updated_at:new Date().toISOString()
-  },{onConflict:"user_id"});
+  const {error}=await tvSupabase.from("app_preferences").upsert({
+   owner_id:tvCurrentUser.id,app_slug:"univers-films-series",
+   preference_key:"library_snapshot",value:tvSnapshot(),updated_at:new Date().toISOString()
+  },{onConflict:"owner_id,app_slug,preference_key"});
   if(error)console.warn("Synchronisation Univers films et séries:",error.message);
- }catch(error){console.warn("Synchronisation Univers films et séries indisponible.",error)}
+ }catch(error){console.warn("Synchronisation centrale indisponible.",error)}
  finally{tvSyncInProgress=false}
 }
-function tvQueueSync(){
- if(!tvCurrentUser)return;
- clearTimeout(tvSyncTimer);
- tvSyncTimer=setTimeout(tvPushSnapshot,650);
-}
-Storage.prototype.setItem=function(key,value){
- tvStorageSet.call(this,key,value);
- if(this===localStorage && typeof key==="string" && key.startsWith("matv-") && key!=="matv-catalog-cache" && key!=="matv-wallpaper")tvQueueSync();
-};
+function tvQueueSync(){if(!tvCurrentUser)return;clearTimeout(tvSyncTimer);tvSyncTimer=setTimeout(tvPushSnapshot,650)}
+Storage.prototype.setItem=function(key,value){tvStorageSet.call(this,key,value);if(this===localStorage&&typeof key==="string"&&key.startsWith("matv-")&&key!=="matv-catalog-cache"&&key!=="matv-wallpaper")tvQueueSync()};
 async function tvLoadSnapshot(){
  if(!tvCurrentUser)return;
- const {data,error}=await tvSupabase.from("user_preferences").select("preferences").eq("user_id",tvCurrentUser.id).maybeSingle();
- if(error){console.warn("Chargement des préférences:",error.message);return}
- if(data && data.preferences && typeof data.preferences==="object"){
-  Object.entries(data.preferences).forEach(([key,value])=>tvStorageSet.call(localStorage,key,value));
+ const {data,error}=await tvSupabase.from("app_preferences").select("value").eq("owner_id",tvCurrentUser.id).eq("app_slug","univers-films-series").eq("preference_key","library_snapshot").maybeSingle();
+ if(error){console.warn("Chargement des préférences centrales:",error.message);return}
+ if(data?.value&&typeof data.value==="object"){
+  Object.entries(data.value).forEach(([key,value])=>tvStorageSet.call(localStorage,key,value));
   applyPreferences();applyWallpaper();
- }else{
-  await tvPushSnapshot();
- }
+ }else await tvPushSnapshot();
 }
 function openTvAccount(){
- const connected=!!tvCurrentUser;
- showModal("Mon compte · Univers films et séries",
-  '<p class="empty" id="tvAccountStatus">'+(connected?'Connecté : '+escapeHtml(tvCurrentUser.email||"compte actif"):'Connectez-vous ou créez votre compte pour retrouver votre bibliothèque sur vos appareils.')+'</p>'+
-  '<label class="candidate" style="display:block">Adresse e-mail<input id="tvAccountEmail" type="email" autocomplete="email" placeholder="vous@exemple.fr" style="display:block;width:100%;margin-top:8px;padding:12px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink)"></label>'+
-  '<label class="candidate" style="display:block">Mot de passe<input id="tvAccountPassword" type="password" autocomplete="current-password" placeholder="8 caractères minimum" style="display:block;width:100%;margin-top:8px;padding:12px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink)"></label>'+
-  '<div class="actions"><button class="primary" id="tvSignIn">Se connecter</button><button class="secondary" id="tvSignUp">Créer mon compte</button>'+(connected?'<button class="secondary" id="tvSignOut">Se déconnecter</button>':'')+'</div>'+
-  '<p class="empty" id="tvAccountFeedback" aria-live="polite"></p>');
- const feedback=$("#tvAccountFeedback");
- const credentials=()=>({email:$("#tvAccountEmail").value.trim(),password:$("#tvAccountPassword").value});
- $("#tvSignIn").onclick=async()=>{
-  const {email,password}=credentials();
-  if(!email||!password){feedback.textContent="Saisissez votre adresse e-mail et votre mot de passe.";return}
-  feedback.textContent="Connexion…";
-  const {error}=await tvSupabase.auth.signInWithPassword({email,password});
-  feedback.textContent=error?error.message:"Connexion réussie.";
-  if(!error){closeModalPage();await tvLoadSnapshot()}
- };
- $("#tvSignUp").onclick=async()=>{
-  const {email,password}=credentials();
-  if(!email||password.length<8){feedback.textContent="Saisissez une adresse e-mail et un mot de passe d’au moins 8 caractères.";return}
-  feedback.textContent="Création du compte…";
-  const {data,error}=await tvSupabase.auth.signUp({email,password});
-  if(error){feedback.textContent=error.message;return}
-  feedback.textContent=data.session?"Compte créé et connecté.":"Compte créé. Vérifiez votre boîte e-mail pour confirmer l’inscription.";
-  if(data.session){closeModalPage();await tvLoadSnapshot()}
- };
- const signOut=$("#tvSignOut");
- if(signOut)signOut.onclick=async()=>{const {error}=await tvSupabase.auth.signOut();feedback.textContent=error?error.message:"Vous êtes déconnecté."};
+ showModal("Univers films et séries",
+  '<p class="empty" id="tvAccountStatus">'+(tvCurrentUser?'Connecté à Univers : '+escapeHtml(tvCurrentUser.email||"compte actif"):'La connexion est gérée par Univers. Revenez dans Univers pour ouvrir cette application.')+'</p>'+
+  '<div class="actions">'+(tvCurrentUser?'<button class="secondary" id="tvRefreshAccount">Actualiser mes données</button>':'<button class="primary" id="tvReturnUnivers">Retourner dans Univers</button>')+'</div>');
+ const refresh=$("#tvRefreshAccount");if(refresh)refresh.onclick=async()=>{await tvLoadSnapshot();$("#tvAccountStatus").textContent="Données centrales actualisées."};
+ const back=$("#tvReturnUnivers");if(back)back.onclick=()=>{location.href="https://univers.rodolphetorrestirado.com/"};
 }
 $("#profile").onclick=openTvAccount;
-tvSupabase.auth.getSession().then(async({data})=>{
- tvCurrentUser=data.session?.user||null;
- $("#profile").title=tvCurrentUser?"Compte connecté":"Mon compte";
- if(tvCurrentUser){await tvLoadSnapshot();if(typeof renderPersonalVideos==="function")await renderPersonalVideos();}
-});
-tvSupabase.auth.onAuthStateChange((_event,session)=>{
- tvCurrentUser=session?.user||null;
- $("#profile").title=tvCurrentUser?"Compte connecté":"Mon compte";
- if(tvCurrentUser&&typeof renderPersonalVideos==="function")setTimeout(()=>renderPersonalVideos(),0);
-});
+async function requestCentralAppSession(){
+ if(window.parent===window)return null;
+ let parentOrigin="";try{parentOrigin=new URL(document.referrer).origin}catch{}
+ if(!["https://univers.rodolphetorrestirado.com","https://www.univers.rodolphetorrestirado.com","https://mon-univers.rodolphetorrestirado.com","https://www.mon-univers.rodolphetorrestirado.com"].includes(parentOrigin))return null;
+ const nonce=crypto.randomUUID();
+ return await new Promise(resolve=>{
+  let settled=false;
+  const finish=value=>{if(settled)return;settled=true;clearTimeout(timer);window.removeEventListener("message",listener);resolve(value)};
+  const listener=event=>{
+   if(event.source!==window.parent||event.origin!==parentOrigin)return;
+   const data=event.data||{};if(data.nonce!==nonce)return;
+   if(data.type==="MU_CENTRAL_APP_SESSION_RESPONSE"&&data.app==="univers-films-series"&&data.token_hash&&data.otp_type==="magiclink")finish(data.token_hash);
+   else if(data.type==="MU_CENTRAL_APP_SESSION_ERROR")finish(null);
+  };
+  window.addEventListener("message",listener);
+  const timer=setTimeout(()=>finish(null),18000);
+  window.parent.postMessage({type:"MU_CENTRAL_APP_SESSION_REQUEST",nonce,app:"univers-films-series"},parentOrigin);
+ });
+}
+(async()=>{
+ try{
+  const params=new URLSearchParams(location.hash.slice(1));
+  let tokenHash=params.get("token_hash");
+  if(!(tokenHash&&params.get("type")==="magiclink"))tokenHash=await requestCentralAppSession();
+  if(tokenHash){history.replaceState(null,"",location.pathname+location.search);const {error}=await tvSupabase.auth.verifyOtp({token_hash:tokenHash,type:"magiclink"});if(error)throw error}
+  const {data,error}=await tvSupabase.auth.getUser();if(error)throw error;
+  tvCurrentUser=data.user||null;
+  if(!tvCurrentUser)throw new Error("Ouvrez Univers films et séries depuis votre espace Univers connecté.");
+  const {data:access,error:accessError}=await tvSupabase.from("app_access").select("access_level,managed_apps!inner(slug)").eq("user_id",tvCurrentUser.id).eq("managed_apps.slug","univers-films-series").maybeSingle();
+  if(accessError)throw accessError;
+  if(!access||!["admin","user","viewer"].includes(access.access_level))throw new Error("Aucun droit actif pour Univers films et séries.");
+  $("#profile").title="Compte central Univers connecté";
+  await tvLoadSnapshot();
+  if(typeof renderPersonalVideos==="function")await renderPersonalVideos();
+  window.dispatchEvent(new CustomEvent("mon-univers-ready",{detail:{user:tvCurrentUser,access:access.access_level}}));
+ }catch(error){console.error("Session Univers films et séries:",error);const notice=document.createElement("p");notice.setAttribute("role","alert");notice.style.cssText="margin:12px;padding:12px;border-radius:12px;background:#fff0f0;color:#7a1820";notice.textContent=error.message||"Connexion centrale impossible.";document.body.prepend(notice)}
+})();
+window.addEventListener("message",event=>{if(event.source!==window.parent||event.data?.type!=="MU_CENTRAL_SIGNOUT")return;tvSupabase.auth.signOut({scope:"local"}).catch(()=>{});tvCurrentUser=null;location.replace("https://univers.rodolphetorrestirado.com/?connexion=1")});
+const tvSignoutChannel=typeof BroadcastChannel!=="undefined"?new BroadcastChannel("mu-central-signout-v1"):null;
+tvSignoutChannel?.addEventListener("message",event=>{if(event.data?.type==="MU_CENTRAL_SIGNOUT"){tvSupabase.auth.signOut({scope:"local"}).catch(()=>{});tvCurrentUser=null;location.replace("https://univers.rodolphetorrestirado.com/?connexion=1")}});
 
 </script>
 <script>
