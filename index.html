@@ -1109,20 +1109,30 @@ async function renderPersonalVideos(){
  try{
   const db=await openPersonalVideoDb();
   let files=await personalVideoRequest("readonly","all");
-  if(tvCurrentUser){
-   const {data:cloudRows,error:cloudError}=await tvSupabase.from("personal_videos").select("*").order("created_at",{ascending:true});
-   if(!cloudError&&cloudRows){
-    for(const row of cloudRows){
-     if(files.some(f=>f.cloudStoragePath===row.storage_path))continue;
-     const cloudItem={name:row.file_name,size:Number(row.file_size)||0,type:row.mime_type||"video/mp4",createdAt:Date.parse(row.created_at)||Date.now(),file:null,folderName:row.folder_name||"Sans dossier",series:row.series||"",season:row.season,episode:row.episode,episodeLabel:row.episode_label||"Vidéo",cloudStoragePath:row.storage_path,cloudOnly:true};
-     cloudItem.id=await personalVideoRequest("readwrite","add",cloudItem);
-     files.push(cloudItem);
-     if(cloudItem.folderName!=="Sans dossier"){const known=getPersonalFolders();if(!known.some(n=>normalizeFolderKey(n)===normalizeFolderKey(cloudItem.folderName))){known.push(cloudItem.folderName);savePersonalFolders(known);}}
-    }
+  let cloudSyncUnavailable=false;
+   if(tvCurrentUser){
+    try{
+     const cloudRows=await loadCentralVideoRecords();
+     for(const row of cloudRows){
+      if(files.some(file=>file.cloudStoragePath===row.storage_path))continue;
+      const cloudItem={
+       name:row.file_name,size:Number(row.file_size)||0,type:row.mime_type||"video/mp4",
+       createdAt:Date.parse(row.created_at)||Date.now(),file:null,
+       folderName:row.folder_name||"Sans dossier",series:row.series||"",
+       season:row.season,episode:row.episode,episodeLabel:row.episode_label||"Vidéo",
+       cloudStoragePath:row.storage_path,storageBucket:TV_STORAGE_BUCKET,cloudOnly:true
+      };
+      cloudItem.id=await personalVideoRequest("readwrite","add",cloudItem);
+      files.push(cloudItem);
+      if(cloudItem.folderName!=="Sans dossier"){
+       const known=getPersonalFolders();
+       if(!known.some(name=>normalizeFolderKey(name)===normalizeFolderKey(cloudItem.folderName))){known.push(cloudItem.folderName);savePersonalFolders(known);}
+      }
+     }
+    }catch(cloudError){cloudSyncUnavailable=true;console.warn("Chargement du catalogue vidéo central impossible ; les copies locales sont conservées.",cloudError);}
    }
-  }
-  const diagnostic=$("#personalStorageDiagnostic");
-  if(diagnostic)diagnostic.textContent="Diagnostic : "+files.length+" vidéo(s) · "+(tvCurrentUser?"cloud privé synchronisé et stockage local":"stockage local uniquement — connectez-vous pour synchroniser le cloud")+" · base "+db.name+" v"+db.version+".";
+   const diagnostic=$("#personalStorageDiagnostic");
+  if(diagnostic)diagnostic.textContent="Diagnostic : "+files.length+" vidéo(s) · "+(tvCurrentUser?(cloudSyncUnavailable?"synchronisation centrale indisponible — copies locales conservées":"stockage central Mon Univers synchronisé et copie locale"):"stockage local en attente de synchronisation Mon Univers")+" · base "+db.name+" v"+db.version+".";
   let migrated=false;
   for(const f of files){
    if(!f.episodeLabel||f.season===undefined){
