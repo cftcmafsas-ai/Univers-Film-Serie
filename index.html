@@ -1203,7 +1203,7 @@ async function renderPersonalVideos(){
     }catch(cloudError){cloudSyncUnavailable=true;console.warn("Chargement du catalogue vidéo central impossible ; les copies locales sont conservées.",cloudError);}
    }
    const diagnostic=$("#personalStorageDiagnostic");
-  if(diagnostic)diagnostic.textContent="Diagnostic : "+files.length+" vidéo(s) · "+(tvCurrentUser?(cloudSyncUnavailable?"synchronisation centrale indisponible — copies locales conservées":"stockage central Mon Univers synchronisé et copie locale"):"stockage local en attente de synchronisation Mon Univers")+" · base "+db.name+" v"+db.version+".";
+  if(diagnostic)diagnostic.textContent="Diagnostic : "+files.length+" vidéo(s) · "+(tvCurrentUser?(cloudSyncUnavailable?"synchronisation centrale indisponible — copies locales conservées":"stockage central Mon Univers synchronisé et copie locale"):"stockage local en attente de synchronisation Mon Univers")+" · base "+(db?.name||"mémoire temporaire")+" v"+(db?.version||0)+".";
   let migrated=false;
   for(const f of files){
    if(!f.episodeLabel||f.season===undefined){
