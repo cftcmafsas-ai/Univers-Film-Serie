@@ -1104,7 +1104,7 @@ async function personalVideoRequest(mode,action,value){
 async function uploadPersonalVideoToCloud(item,statusNode){
  if(!tvCurrentUser)throw new Error("Connectez-vous à Univers avant de synchroniser une vidéo.");
  if(!window.tus||!window.tus.Upload)throw new Error("Le module d’envoi sécurisé n’a pas été chargé. Rechargez l’application.");
- if(item.cloudStoragePath){await registerCentralVideoFile(item,item.cloudStoragePath);await upsertCentralVideoRecord(item);return item.cloudStoragePath;}
+ if(item.cloudStoragePath){await registerCentralVideoFile(item,item.cloudStoragePath);await upsertCentralVideoRecord(item);item.centralIndexed=true;await personalVideoRequest("readwrite","update",item);return item.cloudStoragePath;}
  if(!item.file)throw new Error("La copie locale de cette vidéo est indisponible.");
  const safeName=String(item.name||"video.mp4").replace(/[^a-zA-Z0-9._-]+/g,"_").slice(-120)||"video.mp4";
  const path=tvCurrentUser.id+"/"+TV_STORAGE_APP_SLUG+"/"+String(item.id||Date.now())+"-"+safeName;
@@ -1129,6 +1129,7 @@ async function uploadPersonalVideoToCloud(item,statusNode){
  await personalVideoRequest("readwrite","update",item);
  await registerCentralVideoFile(item,path);
  await upsertCentralVideoRecord(item);
+ item.centralIndexed=true;await personalVideoRequest("readwrite","update",item);
  if(statusNode)statusNode.textContent="Vidéo synchronisée dans le stockage central Mon Univers.";
  return path;
 }
@@ -1143,7 +1144,7 @@ async function syncPendingPersonalVideos(){
  if(tvPersonalSyncPromise)return tvPersonalSyncPromise;
  tvPersonalSyncPromise=(async()=>{
   const all=await personalVideoRequest("readonly","all");
-  const pending=(all||[]).filter(item=>item.file&&!item.cloudStoragePath);
+  const pending=(all||[]).filter(item=>item.file&&(!item.cloudStoragePath||!item.centralIndexed));
   if(!pending.length)return;
   const diagnostic=$("#personalStorageDiagnostic");
   document.querySelectorAll("[data-personal-cloud-upload]").forEach(button=>button.disabled=true);
@@ -1153,7 +1154,8 @@ async function syncPendingPersonalVideos(){
    try{if(diagnostic)diagnostic.textContent="Synchronisation Mon Univers : "+(i+1)+"/"+pending.length+" · "+item.name;await uploadPersonalVideoToCloud(item,diagnostic);done++;}
    catch(error){failed++;console.warn("Vidéo conservée localement ; synchronisation à reprendre :",item.name,error);}
   }
-  if(diagnostic)diagnostic.textContent=done+" vidéo(s) synchronisée(s) dans Mon Univers."+(failed?" "+failed+" fichier(s) restent en attente ; les copies locales sont conservées.":" Toutes les copies locales sont conservées pour la lecture hors connexion.");
+  if(diagnostic)diagnostic.textContent=done+" vidéo(s) synchronisée(s) dans Mon Univers."+(failed?" "+failed+" fichier(s) restent en attente ; "+(await openPersonalVideoDb()?"les copies locales sont conservées.":"les copies non synchronisées restent temporaires dans cette page."):" "+(await openPersonalVideoDb()?"Les copies locales restent disponibles pour la lecture hors connexion.":"Les fichiers sont désormais disponibles depuis le stockage central."));
+
   await renderPersonalVideos();
  })();
  try{await tvPersonalSyncPromise;}finally{tvPersonalSyncPromise=null;}
@@ -1203,7 +1205,7 @@ async function renderPersonalVideos(){
     }catch(cloudError){cloudSyncUnavailable=true;console.warn("Chargement du catalogue vidéo central impossible ; les copies locales sont conservées.",cloudError);}
    }
    const diagnostic=$("#personalStorageDiagnostic");
-  if(diagnostic)diagnostic.textContent="Diagnostic : "+files.length+" vidéo(s) · "+(tvCurrentUser?(cloudSyncUnavailable?"synchronisation centrale indisponible — copies locales conservées":"stockage central Mon Univers synchronisé et copie locale"):"stockage local en attente de synchronisation Mon Univers")+" · base "+(db?.name||"mémoire temporaire")+" v"+(db?.version||0)+".";
+  if(diagnostic)diagnostic.textContent="Diagnostic : "+files.length+" vidéo(s) · "+(tvCurrentUser?(cloudSyncUnavailable?"synchronisation centrale indisponible — copies locales conservées":"stockage central Mon Univers synchronisé et "+(db?"cache local":"mémoire temporaire")):"fichiers en attente de synchronisation Mon Univers")+" · base "+(db?.name||"mémoire temporaire")+" v"+(db?.version||0)+".";
   let migrated=false;
   for(const f of files){
    if(!f.episodeLabel||f.season===undefined){
