@@ -1052,36 +1052,38 @@ async function personalVideoRequest(mode,action,value){
  });
 }
 async function uploadPersonalVideoToCloud(item,statusNode){
- if(!tvCurrentUser)throw new Error("Connectez-vous à Univers films et séries avant d’envoyer une vidéo dans le cloud.");
+ if(!tvCurrentUser)throw new Error("Connectez-vous à Univers avant de synchroniser une vidéo.");
  if(!window.tus||!window.tus.Upload)throw new Error("Le module d’envoi sécurisé n’a pas été chargé. Rechargez l’application.");
- if(item.cloudStoragePath)return item.cloudStoragePath;
- const safeName=item.name.replace(/[^a-zA-Z0-9._-]+/g,"_").slice(-120)||"video.mp4";
- const path=tvCurrentUser.id+"/"+String(item.id||Date.now())+"-"+safeName;
- const {data:{session}}=await tvSupabase.auth.getSession();
- if(!session)throw new Error("Votre session a expiré. Reconnectez-vous.");
+ if(item.cloudStoragePath){await upsertCentralVideoRecord(item);return item.cloudStoragePath;}
+ if(!item.file)throw new Error("La copie locale de cette vidéo est indisponible.");
+ const safeName=String(item.name||"video.mp4").replace(/[^a-zA-Z0-9._-]+/g,"_").slice(-120)||"video.mp4";
+ const path=tvCurrentUser.id+"/"+TV_STORAGE_APP_SLUG+"/"+String(item.id||Date.now())+"-"+safeName;
+ const {data:{session},error:sessionError}=await tvSupabase.auth.getSession();
+ if(sessionError)throw sessionError;
+ if(!session)throw new Error("Votre session Univers a expiré. Rouvrez l’application depuis Univers.");
  await new Promise((resolve,reject)=>{
   const upload=new tus.Upload(item.file,{
    endpoint:"https://rewjojndpvhabidkjbsj.storage.supabase.co/storage/v1/upload/resumable",
    retryDelays:[0,3000,5000,10000,20000],
    headers:{authorization:"Bearer "+session.access_token,apikey:"sb_publishable_K2MOVgx4w6XbRAPNAoqlQQ_EIJ7vdXT"},
-   uploadDataDuringCreation:true,removeFingerprintOnSuccess:true,chunkSize:6*1024*1024,fingerprint:()=>Promise.resolve("matv-"+tvCurrentUser.id+"-"+item.id),
-   metadata:{bucketName:"personal-videos",objectName:path,contentType:item.type||"application/octet-stream",cacheControl:"3600"},
+   uploadDataDuringCreation:true,removeFingerprintOnSuccess:true,chunkSize:6*1024*1024,
+   fingerprint:()=>Promise.resolve("univers-films-series-"+tvCurrentUser.id+"-"+item.id),
+   metadata:{bucketName:TV_STORAGE_BUCKET,objectName:path,contentType:item.type||"application/octet-stream",cacheControl:"3600"},
    onError:error=>reject(error),
-   onProgress:(sent,total)=>{if(statusNode)statusNode.textContent="Envoi cloud : "+Math.round(sent/total*100)+" %";},
+   onProgress:(sent,total)=>{if(statusNode)statusNode.textContent="Synchronisation Mon Univers : "+Math.round(sent/total*100)+" %";},
    onSuccess:()=>resolve()
   });
   upload.findPreviousUploads().then(previous=>{if(previous.length)upload.resumeFromPreviousUpload(previous[0]);upload.start();}).catch(reject);
  });
- const record={user_id:tvCurrentUser.id,file_name:item.name,storage_path:path,file_size:item.size||0,mime_type:item.type||"application/octet-stream",folder_name:item.folderName||"Sans dossier",series:item.series||null,season:item.season??null,episode:item.episode??null,episode_label:item.episodeLabel||null,updated_at:new Date().toISOString()};
- const {error}=await tvSupabase.from("personal_videos").upsert(record,{onConflict:"storage_path"});
- if(error)throw error;
- item.cloudStoragePath=path;
+ await registerCentralVideoFile(item,path);
+ item.cloudStoragePath=path;item.storageBucket=TV_STORAGE_BUCKET;
  await personalVideoRequest("readwrite","update",item);
- if(statusNode)statusNode.textContent="Vidéo envoyée dans votre cloud privé.";
+ await upsertCentralVideoRecord(item);
+ if(statusNode)statusNode.textContent="Vidéo synchronisée dans le stockage central Mon Univers.";
  return path;
 }
 async function getPersonalCloudUrl(path){
- const {data,error}=await tvSupabase.storage.from("personal-videos").createSignedUrl(path,3600);
+ const {data,error}=await tvSupabase.storage.from(TV_STORAGE_BUCKET).createSignedUrl(path,3600);
  if(error)throw error;
  return data.signedUrl;
 }
