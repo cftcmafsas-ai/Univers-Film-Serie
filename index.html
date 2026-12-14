@@ -455,7 +455,7 @@ footer{border-top:0!important;border-color:transparent!important}
 #profile{display:none!important}
 </style>
 
-<link rel="stylesheet" href="https://mon-univers.rodolphetorrestirado.com/shared/universal-actions.css?v=20261214-1">
+<link rel="stylesheet" href="https://univers.rodolphetorrestirado.com/shared/universal-actions.css?v=20261214-1">
 </head>
 <body><div class="shell">
 <header>
@@ -703,13 +703,13 @@ function openTvAccount(){
   '<p class="empty" id="tvAccountStatus">'+(tvCurrentUser?'Connecté à Univers : '+escapeHtml(tvCurrentUser.email||"compte actif"):'La connexion est gérée par Univers. Revenez dans Univers pour ouvrir cette application.')+'</p>'+
   '<div class="actions">'+(tvCurrentUser?'<button class="secondary" id="tvRefreshAccount">Actualiser mes données</button>':'<button class="primary" id="tvReturnUnivers">Retourner dans Univers</button>')+'</div>');
  const refresh=$("#tvRefreshAccount");if(refresh)refresh.onclick=async()=>{await tvLoadSnapshot();$("#tvAccountStatus").textContent="Données centrales actualisées."};
- const back=$("#tvReturnUnivers");if(back)back.onclick=()=>{location.href="https://mon-univers.rodolphetorrestirado.com/"};
+ const back=$("#tvReturnUnivers");if(back)back.onclick=()=>{location.href="https://univers.rodolphetorrestirado.com/"};
 }
 $("#profile").onclick=openTvAccount;
 async function requestCentralAppSession(){
  if(window.parent===window)return null;
  let parentOrigin="";try{parentOrigin=new URL(document.referrer).origin}catch{}
- if(!["https://mon-univers.rodolphetorrestirado.com","https://www.mon-univers.rodolphetorrestirado.com"].includes(parentOrigin))return null;
+ if(!["https://univers.rodolphetorrestirado.com","https://www.univers.rodolphetorrestirado.com"].includes(parentOrigin))return null;
  const nonce=window.crypto?.randomUUID?.()||String(Date.now())+'-'+Math.random().toString(36).slice(2);
  return await new Promise(resolve=>{
   const finish=value=>{window.removeEventListener("message",listener);resolve(value)};
@@ -742,9 +742,9 @@ async function requestCentralAppSession(){
   window.dispatchEvent(new CustomEvent("mon-univers-ready",{detail:{user:tvCurrentUser,access:access.access_level}}));
  }catch(error){console.error("Session Univers films et séries:",error);const notice=document.createElement("p");notice.setAttribute("role","alert");notice.style.cssText="margin:12px;padding:12px;border-radius:12px;background:#fff0f0;color:#7a1820";notice.textContent=error.message||"Connexion centrale impossible.";document.body.prepend(notice)}
 })();
-window.addEventListener("message",event=>{if(event.source!==window.parent||event.data?.type!=="MU_CENTRAL_SIGNOUT")return;tvSupabase.auth.signOut({scope:"local"}).catch(()=>{});tvCurrentUser=null;location.replace("https://mon-univers.rodolphetorrestirado.com/?connexion=1")});
+window.addEventListener("message",event=>{if(event.source!==window.parent||event.data?.type!=="MU_CENTRAL_SIGNOUT")return;tvSupabase.auth.signOut({scope:"local"}).catch(()=>{});tvCurrentUser=null;location.replace("https://univers.rodolphetorrestirado.com/?connexion=1")});
 const tvSignoutChannel=typeof BroadcastChannel!=="undefined"?new BroadcastChannel("mu-central-signout-v1"):null;
-tvSignoutChannel?.addEventListener("message",event=>{if(event.data?.type==="MU_CENTRAL_SIGNOUT"){tvSupabase.auth.signOut({scope:"local"}).catch(()=>{});tvCurrentUser=null;location.replace("https://mon-univers.rodolphetorrestirado.com/?connexion=1")}});
+tvSignoutChannel?.addEventListener("message",event=>{if(event.data?.type==="MU_CENTRAL_SIGNOUT"){tvSupabase.auth.signOut({scope:"local"}).catch(()=>{});tvCurrentUser=null;location.replace("https://univers.rodolphetorrestirado.com/?connexion=1")}});
 
 </script>
 <script>
@@ -1527,5 +1527,5 @@ function setupRemoteNavigation(){
 applyPreferences();applyWallpaper();setupRemoteNavigation();
 $("#settingsButton").onclick=openPreferences;
 </script>
-<script src="https://mon-univers.rodolphetorrestirado.com/shared/universal-actions.js?v=20261214-1" defer></script>
+<script src="https://univers.rodolphetorrestirado.com/shared/universal-actions.js?v=20261214-1" defer></script>
 </body></html>
