@@ -539,6 +539,8 @@ const tvSupabase=window.supabase.createClient(
 );
 let tvCurrentUser=null,tvSyncTimer=null,tvSyncInProgress=false;
 const tvStorageSet=Storage.prototype.setItem;
+const tvStorageRemove=Storage.prototype.removeItem;
+const tvStorageClear=Storage.prototype.clear;
 function tvSnapshot(){
  const out={};
  for(let i=0;i<localStorage.length;i++){
@@ -561,6 +563,8 @@ async function tvPushSnapshot(){
 }
 function tvQueueSync(){if(!tvCurrentUser)return;clearTimeout(tvSyncTimer);tvSyncTimer=setTimeout(tvPushSnapshot,650)}
 Storage.prototype.setItem=function(key,value){tvStorageSet.call(this,key,value);if(this===localStorage&&typeof key==="string"&&key.startsWith("matv-")&&key!=="matv-catalog-cache"&&key!=="matv-wallpaper")tvQueueSync()};
+Storage.prototype.removeItem=function(key){tvStorageRemove.call(this,key);if(this===localStorage&&typeof key==="string"&&key.startsWith("matv-")&&key!=="matv-catalog-cache"&&key!=="matv-wallpaper")tvQueueSync()};
+Storage.prototype.clear=function(){tvStorageClear.call(this);if(this===localStorage)tvQueueSync()};
 async function tvLoadSnapshot(){
  if(!tvCurrentUser)return;
  const {data,error}=await tvSupabase.from("app_preferences").select("value").eq("owner_id",tvCurrentUser.id).eq("app_slug","univers-films-series").eq("preference_key","library_snapshot").maybeSingle();
