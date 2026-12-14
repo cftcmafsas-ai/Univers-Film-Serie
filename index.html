@@ -479,8 +479,8 @@ footer{border-top:0!important;border-color:transparent!important}
 <div class="personal-files-panel">
  <div class="personal-files-intro"><strong>＋ Ajouter mes propres films</strong><p>Sélectionnez des fichiers vidéo depuis votre appareil. Ils restent dans votre bibliothèque personnelle, séparée des résultats YouTube et Tokyvideo.</p>
  <label class="primary file-picker" for="personalVideoFiles">Choisir des vidéos depuis mes fichiers</label><input id="personalVideoFiles" type="file" accept="video/*,.mkv,.avi,.mov,.mp4,.webm" multiple>
- <p class="empty" id="personalFilesStatus" aria-live="polite">Formats pris en charge selon votre navigateur et votre appareil. Les fichiers restent stockés dans ce navigateur.</p>
- <p class="empty" id="personalStorageDiagnostic" aria-live="polite">Vérification du stockage local…</p></div>
+ <p class="empty" id="personalFilesStatus" aria-live="polite">Formats pris en charge selon votre navigateur et votre appareil. Les fichiers sont synchronisés dans Mon Univers ; une copie locale peut être conservée pour la lecture hors connexion.</p>
+ <p class="empty" id="personalStorageDiagnostic" aria-live="polite">Vérification du stockage central Mon Univers…</p></div>
  <div class="personal-series-tools">
   <h3>Mes dossiers et séries</h3>
   <div class="library-tools"><input id="personalNewFolder" placeholder="Nom de la série ou du dossier (ex. The Walking Dead)"><button class="secondary" id="personalCreateFolder" type="button">＋ Créer le dossier de série</button></div>
@@ -742,6 +742,7 @@ async function requestCentralAppSession(){
   await tvMigrateLegacyWallpaper();
   await applyWallpaper();
   if(typeof renderPersonalVideos==="function")await renderPersonalVideos();
+  if(typeof syncPendingPersonalVideos==="function")void syncPendingPersonalVideos();
   window.dispatchEvent(new CustomEvent("mon-univers-ready",{detail:{user:tvCurrentUser,access:access.access_level}}));
  }catch(error){console.error("Session Univers films et séries:",error);const notice=document.createElement("p");notice.setAttribute("role","alert");notice.style.cssText="margin:12px;padding:12px;border-radius:12px;background:#fff0f0;color:#7a1820";notice.textContent=error.message||"Connexion centrale impossible.";document.body.prepend(notice)}
 })();
@@ -1088,7 +1089,7 @@ async function personalVideoRequest(mode,action,value){
 async function uploadPersonalVideoToCloud(item,statusNode){
  if(!tvCurrentUser)throw new Error("Connectez-vous à Univers avant de synchroniser une vidéo.");
  if(!window.tus||!window.tus.Upload)throw new Error("Le module d’envoi sécurisé n’a pas été chargé. Rechargez l’application.");
- if(item.cloudStoragePath){await upsertCentralVideoRecord(item);return item.cloudStoragePath;}
+ if(item.cloudStoragePath){await registerCentralVideoFile(item,item.cloudStoragePath);await upsertCentralVideoRecord(item);return item.cloudStoragePath;}
  if(!item.file)throw new Error("La copie locale de cette vidéo est indisponible.");
  const safeName=String(item.name||"video.mp4").replace(/[^a-zA-Z0-9._-]+/g,"_").slice(-120)||"video.mp4";
  const path=tvCurrentUser.id+"/"+TV_STORAGE_APP_SLUG+"/"+String(item.id||Date.now())+"-"+safeName;
@@ -1109,9 +1110,9 @@ async function uploadPersonalVideoToCloud(item,statusNode){
   });
   upload.findPreviousUploads().then(previous=>{if(previous.length)upload.resumeFromPreviousUpload(previous[0]);upload.start();}).catch(reject);
  });
- await registerCentralVideoFile(item,path);
  item.cloudStoragePath=path;item.storageBucket=TV_STORAGE_BUCKET;
  await personalVideoRequest("readwrite","update",item);
+ await registerCentralVideoFile(item,path);
  await upsertCentralVideoRecord(item);
  if(statusNode)statusNode.textContent="Vidéo synchronisée dans le stockage central Mon Univers.";
  return path;
@@ -1120,6 +1121,27 @@ async function getPersonalCloudUrl(path){
  const {data,error}=await tvSupabase.storage.from(TV_STORAGE_BUCKET).createSignedUrl(path,3600);
  if(error)throw error;
  return data.signedUrl;
+}
+let tvPersonalSyncPromise=null;
+async function syncPendingPersonalVideos(){
+ if(!tvCurrentUser)return;
+ if(tvPersonalSyncPromise)return tvPersonalSyncPromise;
+ tvPersonalSyncPromise=(async()=>{
+  const all=await personalVideoRequest("readonly","getAll");
+  const pending=(all||[]).filter(item=>item.file&&!item.cloudStoragePath);
+  if(!pending.length)return;
+  const diagnostic=$("#personalStorageDiagnostic");
+  document.querySelectorAll("[data-personal-cloud-upload]").forEach(button=>button.disabled=true);
+  let done=0,failed=0;
+  for(let i=0;i<pending.length;i++){
+   const item=pending[i];
+   try{if(diagnostic)diagnostic.textContent="Synchronisation Mon Univers : "+(i+1)+"/"+pending.length+" · "+item.name;await uploadPersonalVideoToCloud(item,diagnostic);done++;}
+   catch(error){failed++;console.warn("Vidéo conservée localement ; synchronisation à reprendre :",item.name,error);}
+  }
+  if(diagnostic)diagnostic.textContent=done+" vidéo(s) synchronisée(s) dans Mon Univers."+(failed?" "+failed+" fichier(s) restent en attente ; les copies locales sont conservées.":" Toutes les copies locales sont conservées pour la lecture hors connexion.");
+  await renderPersonalVideos();
+ })();
+ try{await tvPersonalSyncPromise;}finally{tvPersonalSyncPromise=null;}
 }
 function getPersonalFolders(){try{return JSON.parse(localStorage.getItem("matv-video-folders")||"[]")}catch{return []}}
 function normalizeFolderKey(value){return String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("fr").replace(/[^a-z0-9]+/g," ").trim();}
@@ -1366,7 +1388,7 @@ $("#personalVideoFiles").addEventListener("change",async e=>{
   catch(err){failed.push(file.name+" : "+(err.message||"stockage indisponible"));}
  }
  status.textContent=added+" vidéo(s) ajoutée(s) à votre espace personnel."+(failed.length?" Échecs : "+failed.join("; "):"");
- e.target.value="";renderPersonalVideos();
+ e.target.value="";renderPersonalVideos();if(tvCurrentUser)void syncPendingPersonalVideos();
 });
 const platformOptions=["Netflix","Prime Video","Apple TV+","Disney+","Max","Canal+","Paramount+","Arte","Molotov","YouTube","Tokyvideo","Dailymotion","Rakuten TV","Pluto TV","Vimeo","Twitch","TF1+","M6+","france.tv","INA","Crunchyroll"];
 function renderPlatforms(){
