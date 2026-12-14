@@ -593,21 +593,22 @@ async function saveCentralVideoRecords(items){
  if(error)throw error;
  return items;
 }
-function centralVideoMetadata(item){
+function centralVideoMetadata(item,moduleKey="personal-videos"){
  return {
-  source:"univers-films-series",module_key:"personal-videos",
-  file_name:String(item.name||"Vidéo"),folder_name:String(item.folderName||"Sans dossier"),
+  source:"univers-films-series",module_key:moduleKey,
+  asset_kind:moduleKey==="appearance"?"wallpaper":"video",
+  file_name:String(item.name||"Fichier"),folder_name:String(item.folderName||"Sans dossier"),
   series:item.series||null,season:item.season??null,episode:item.episode??null,
   episode_label:item.episodeLabel||null,library_status:"active"
  };
 }
-async function registerCentralVideoFile(item,path){
+async function registerCentralVideoFile(item,path,moduleKey="personal-videos"){
  const now=new Date().toISOString();
  const fileName=String(item.name||"video").slice(0,255);
  const {data:indexed,error:indexError}=await tvSupabase.from("storage_file_index").upsert({
   owner_id:tvCurrentUser.id,app_slug:TV_STORAGE_APP_SLUG,canonical_path:path,
   file_name:fileName,mime_type:item.type||"application/octet-stream",size_bytes:Number(item.size||0),
-  modified_at:now,updated_at:now,metadata:centralVideoMetadata(item)
+  modified_at:now,updated_at:now,metadata:centralVideoMetadata(item,moduleKey)
  },{onConflict:"owner_id,app_slug,canonical_path"}).select("id").single();
  if(indexError)throw indexError;
  if(!indexed?.id)throw new Error("La vidéo n’a pas été inscrite dans le catalogue central.");
@@ -627,6 +628,33 @@ async function registerCentralVideoFile(item,path){
   const {error}=await tvSupabase.from("storage_file_replicas").insert(replicaPayload);
   if(error)throw error;
  }
+}
+async function uploadCentralWallpaperData(dataUrl,originalName){
+ if(!tvCurrentUser)throw new Error("Connectez-vous à Univers pour sauvegarder le fond d’écran.");
+ const response=await fetch(dataUrl),blob=await response.blob();
+ const safeName=String(originalName||"fond-ecran.jpg").replace(/[^a-zA-Z0-9._-]+/g,"_").slice(-100)||"fond-ecran.jpg";
+ const path=tvCurrentUser.id+"/"+TV_STORAGE_APP_SLUG+"/appearance/wallpaper-"+Date.now()+"-"+safeName;
+ const {error}=await tvSupabase.storage.from(TV_STORAGE_BUCKET).upload(path,blob,{
+  upsert:true,contentType:blob.type||"image/jpeg",cacheControl:"3600"
+ });
+ if(error)throw error;
+ await registerCentralVideoFile({
+  id:"wallpaper",name:originalName||"Fond d’écran",size:blob.size,
+  type:blob.type||"image/jpeg",folderName:"Apparence"
+ },path,"appearance");
+ return path;
+}
+async function tvMigrateLegacyWallpaper(){
+ if(!tvCurrentUser||localStorage.getItem("matv-wallpaper-path"))return;
+ const legacy=localStorage.getItem("matv-wallpaper");
+ if(!legacy)return;
+ try{
+  const path=await uploadCentralWallpaperData(legacy,"Fond d’écran");
+  localStorage.setItem("matv-wallpaper-path",path);
+  localStorage.removeItem("matv-wallpaper");
+  await tvPushSnapshot();
+  await applyWallpaper();
+ }catch(error){console.warn("Fond d’écran local conservé : synchronisation centrale en attente.",error);await applyWallpaper();}
 }
 async function upsertCentralVideoRecord(item){
  if(!item.cloudStoragePath)return;
@@ -711,6 +739,8 @@ async function requestCentralAppSession(){
   if(!access||!["admin","user","viewer"].includes(access.access_level))throw new Error("Aucun droit actif pour Univers films et séries.");
   $("#profile").title="Compte central Univers connecté";
   await tvLoadSnapshot();
+  await tvMigrateLegacyWallpaper();
+  await applyWallpaper();
   if(typeof renderPersonalVideos==="function")await renderPersonalVideos();
   window.dispatchEvent(new CustomEvent("mon-univers-ready",{detail:{user:tvCurrentUser,access:access.access_level}}));
  }catch(error){console.error("Session Univers films et séries:",error);const notice=document.createElement("p");notice.setAttribute("role","alert");notice.style.cssText="margin:12px;padding:12px;border-radius:12px;background:#fff0f0;color:#7a1820";notice.textContent=error.message||"Connexion centrale impossible.";document.body.prepend(notice)}
@@ -1389,7 +1419,7 @@ function openPreferences(){
  <select id="subtitlesSelect" class="folder-select" style="width:100%"><option value="fr" ${subtitles==="fr"?"selected":""}>Français</option><option value="off" ${subtitles==="off"?"selected":""}>Désactivés par défaut</option><option value="original" ${subtitles==="original"?"selected":""}>Langue originale</option></select></label>
  <h3>Contours lumineux</h3><div class="result-list"><label class="candidate"><input type="radio" name="electric" value="pinkpurple" ${saved==="pinkpurple"?"checked":""}> Rose et violet électrique</label><label class="candidate"><input type="radio" name="electric" value="pink" ${saved==="pink"?"checked":""}> Rose électrique</label><label class="candidate"><input type="radio" name="electric" value="purple" ${saved==="purple"?"checked":""}> Violet électrique</label></div>
  <h3>Transparence des cadres</h3><input id="transparencyRange" type="range" min="0" max="18" value="${alpha}" style="width:100%"><p id="transparencyValue" class="empty">${alpha} % d’opacité — 0 % = cadres totalement transparents.</p>
- <h3>Votre fond d’écran</h3><p class="empty">Choisissez une photo depuis votre appareil. Elle sera mémorisée sur cet appareil.</p><input id="wallpaperFile" type="file" accept="image/*"><div class="actions"><button class="secondary" id="removeWallpaper">Retirer la photo</button></div>
+ <h3>Votre fond d’écran</h3><p class="empty">Choisissez une photo : elle sera sauvegardée dans le stockage central Mon Univers.</p><input id="wallpaperFile" type="file" accept="image/*"><div class="actions"><button class="secondary" id="removeWallpaper">Retirer la photo</button></div>
  <div class="remote-hint">Télécommande : flèches pour naviguer, OK pour sélectionner et Retour / Échap pour fermer.</div><div class="actions"><button class="primary" id="savePreferences">Enregistrer mes réglages</button></div>`);
  const bindRange=(id,out,suffix="%")=>{$("#"+id).oninput=()=>$("#"+out).textContent=$("#"+id).value+suffix};
  bindRange("brightnessRange","brightnessValue");bindRange("contrastRange","contrastValue");bindRange("saturationRange","saturationValue");bindRange("volumeRange","volumeValue");
@@ -1397,12 +1427,14 @@ function openPreferences(){
  $("#wallpaperFile").onchange=e=>{
   const file=e.target.files&&e.target.files[0];if(!file)return;
   if(!file.type.startsWith("image/")){alert("Choisissez une image.");return;}
-  const reader=new FileReader();reader.onload=()=>{const img=new Image();img.onload=()=>{
+  const reader=new FileReader();reader.onload=()=>{const img=new Image();img.onload=async()=>{
    const canvas=document.createElement("canvas");const scale=Math.min(1,1920/Math.max(img.width,img.height));canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);
-   try{localStorage.setItem("matv-wallpaper",canvas.toDataURL("image/jpeg",.78));applyWallpaper()}catch(err){alert("Cette photo est trop volumineuse pour être enregistrée sur cet appareil. Choisissez une image plus légère.");}
+   const dataUrl=canvas.toDataURL("image/jpeg",.78);
+   try{if(tvCurrentUser){const path=await uploadCentralWallpaperData(dataUrl,file.name);localStorage.setItem("matv-wallpaper-path",path);localStorage.removeItem("matv-wallpaper");await tvPushSnapshot();await applyWallpaper()}else{localStorage.setItem("matv-wallpaper",dataUrl);await applyWallpaper()}}
+   catch(err){localStorage.setItem("matv-wallpaper",dataUrl);await applyWallpaper();alert("Le fond d’écran n’a pas pu être synchronisé avec Mon Univers. La copie locale est conservée : "+(err.message||err))}
   };img.src=reader.result};reader.readAsDataURL(file);
  };
- $("#removeWallpaper").onclick=()=>{localStorage.removeItem("matv-wallpaper");applyWallpaper()};
+ $("#removeWallpaper").onclick=()=>{localStorage.removeItem("matv-wallpaper");localStorage.removeItem("matv-wallpaper-path");applyWallpaper()};
  $("#savePreferences").onclick=()=>{
   const accent=document.querySelector('input[name="electric"]:checked').value;
   const values={ "matv-electric":accent,"matv-transparency":$("#transparencyRange").value,"matv-tv-brightness":$("#brightnessRange").value,"matv-tv-contrast":$("#contrastRange").value,"matv-tv-saturation":$("#saturationRange").value,"matv-tv-volume":$("#volumeRange").value,"matv-tv-quality":$("#qualitySelect").value,"matv-tv-subtitles":$("#subtitlesSelect").value};
@@ -1428,9 +1460,16 @@ function applyPreferences(){
  document.querySelectorAll("video,audio").forEach(media=>{media.volume=volume});
 }
 
-function applyWallpaper(){
- const data=localStorage.getItem("matv-wallpaper");
- document.documentElement.style.setProperty("--wallpaper",data?'url("'+data+'")':'url("./Modele%20Ma%20Musique.jpeg")');
+async function applyWallpaper(){
+ const path=localStorage.getItem("matv-wallpaper-path");
+ if(path&&tvCurrentUser){
+  try{
+   const {data,error}=await tvSupabase.storage.from(TV_STORAGE_BUCKET).createSignedUrl(path,3600);
+   if(!error&&data?.signedUrl){document.documentElement.style.setProperty("--wallpaper",'url("'+data.signedUrl+'")');return;}
+  }catch(error){console.warn("Fond d’écran central temporairement indisponible.",error);}
+ }
+ const legacy=localStorage.getItem("matv-wallpaper");
+ document.documentElement.style.setProperty("--wallpaper",legacy?'url("'+legacy+'")':'url("./Modele%20Ma%20Musique.jpeg")');
 }
 function setupRemoteNavigation(){
  document.addEventListener("keydown",e=>{
