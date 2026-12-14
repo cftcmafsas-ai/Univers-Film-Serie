@@ -1025,7 +1025,7 @@ document.addEventListener("click",async e=>{
  }catch(err){box.innerHTML='<p class="empty">'+escapeHtml(err.message||"Impossible de charger cette fiche.")+'</p>';}
 });
 document.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-page]").forEach(x=>x.classList.toggle("active",x===b));if(b.dataset.page==="library")renderLibrary();else if(b.dataset.page==="myfiles"){renderPersonalVideos();$("#myfiles").scrollIntoView({behavior:"smooth"});}else if(b.dataset.page==="services")renderPlatforms();else if(b.dataset.page==="video")$("#video").scrollIntoView({behavior:"smooth"});else $("#discover").scrollIntoView({behavior:"smooth"});});
-$("#profile").onclick=()=>showModal("Compte Univers films et séries","<p>La création de comptes personnels avec mot de passe sera activée après le branchement du service d’authentification sécurisé. Pour le moment, les listes et préférences de cette maquette restent enregistrées uniquement sur cet appareil.</p>");
+$("#profile").onclick=()=>showModal("Compte Mon Univers","<p>La connexion, les droits et les données personnelles sont gérés directement par Mon Univers. Cette application ne possède aucun compte ni mot de passe séparé.</p>");
 $("#globalSearch").addEventListener("keydown",e=>{if(e.key==="Enter"){const q=e.target.value.trim();if(q){$("#story").value=q;$("#fifou").scrollIntoView({behavior:"smooth"});runStory();}}});
 
 function getSaved(){try{return JSON.parse(localStorage.getItem("matv-list")||"[]")}catch{return []}}
