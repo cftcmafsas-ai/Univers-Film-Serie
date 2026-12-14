@@ -528,10 +528,14 @@ footer{border-top:0!important;border-color:transparent!important}
 <script src="https://cdn.jsdelivr.net/npm/tus-js-client@4/dist/tus.min.js"></script>
 <script>
 /* Session et préférences centralisées dans Univers. */
+const tvSessionStorage=(function(){
+ try{const storage=window.sessionStorage,probe="__tv_session_probe__";storage.setItem(probe,"1");storage.removeItem(probe);return storage;}
+ catch(storageError){console.warn("Stockage de session indisponible ; session temporaire en mémoire.",storageError);const values=new Map();return {getItem:key=>values.has(key)?values.get(key):null,setItem:(key,value)=>values.set(key,String(value)),removeItem:key=>values.delete(key),key:index=>Array.from(values.keys())[index]??null,get length(){return values.size;}};}
+})();
 const tvSupabase=window.supabase.createClient(
  "https://lsvfgknxxbhpsgptfxwt.supabase.co",
  "sb_publishable_EOu9Iteyr3zDCkWOMGzSUA_-6SM04ZM",
- {auth:{storage:window.sessionStorage,persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}
+ {auth:{storage:tvSessionStorage,persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}
 );
 let tvCurrentUser=null,tvSyncTimer=null,tvSyncInProgress=false;
 const tvStorageSet=Storage.prototype.setItem;
@@ -566,6 +570,102 @@ async function tvLoadSnapshot(){
   applyPreferences();applyWallpaper();
  }else await tvPushSnapshot();
 }
+const TV_STORAGE_BUCKET="mon-univers";
+const TV_STORAGE_APP_SLUG="univers-films-series";
+async function loadCentralVideoRecords(){
+ if(!tvCurrentUser)return [];
+ const {data,error}=await tvSupabase.from("app_records").select("payload")
+  .eq("owner_id",tvCurrentUser.id).eq("app_slug",TV_STORAGE_APP_SLUG)
+  .eq("module_key","personal-videos").eq("record_key","library").maybeSingle();
+ if(error)throw error;
+ return Array.isArray(data?.payload?.items)?data.payload.items:[];
+}
+async function saveCentralVideoRecords(items){
+ if(!tvCurrentUser)throw new Error("La session Univers est nécessaire pour enregistrer la vidéothèque.");
+ const {error}=await tvSupabase.from("app_records").upsert({
+  owner_id:tvCurrentUser.id,app_slug:TV_STORAGE_APP_SLUG,module_key:"personal-videos",
+  record_key:"library",payload:{items},updated_at:new Date().toISOString()
+ },{onConflict:"owner_id,app_slug,module_key,record_key"});
+ if(error)throw error;
+ return items;
+}
+function centralVideoMetadata(item){
+ return {
+  source:"univers-films-series",module_key:"personal-videos",
+  file_name:String(item.name||"Vidéo"),folder_name:String(item.folderName||"Sans dossier"),
+  series:item.series||null,season:item.season??null,episode:item.episode??null,
+  episode_label:item.episodeLabel||null,library_status:"active"
+ };
+}
+async function registerCentralVideoFile(item,path){
+ const now=new Date().toISOString();
+ const fileName=String(item.name||"video").slice(0,255);
+ const {data:indexed,error:indexError}=await tvSupabase.from("storage_file_index").upsert({
+  owner_id:tvCurrentUser.id,app_slug:TV_STORAGE_APP_SLUG,canonical_path:path,
+  file_name:fileName,mime_type:item.type||"application/octet-stream",size_bytes:Number(item.size||0),
+  modified_at:now,updated_at:now,metadata:centralVideoMetadata(item)
+ },{onConflict:"owner_id,app_slug,canonical_path"}).select("id").single();
+ if(indexError)throw indexError;
+ if(!indexed?.id)throw new Error("La vidéo n’a pas été inscrite dans le catalogue central.");
+ const replicaPayload={
+  owner_id:tvCurrentUser.id,file_id:indexed.id,target:"cloud",bucket_id:TV_STORAGE_BUCKET,
+  object_path:path,size_bytes:Number(item.size||0),replica_status:"verified",
+  verified_at:now,last_checked_at:now,updated_at:now
+ };
+ const {data:replicas,error:lookupError}=await tvSupabase.from("storage_file_replicas").select("id")
+  .eq("owner_id",tvCurrentUser.id).eq("file_id",indexed.id).eq("target","cloud")
+  .eq("bucket_id",TV_STORAGE_BUCKET).eq("object_path",path);
+ if(lookupError)throw lookupError;
+ if(replicas?.length){
+  const {error}=await tvSupabase.from("storage_file_replicas").update(replicaPayload).in("id",replicas.map(row=>row.id));
+  if(error)throw error;
+ }else{
+  const {error}=await tvSupabase.from("storage_file_replicas").insert(replicaPayload);
+  if(error)throw error;
+ }
+}
+async function upsertCentralVideoRecord(item){
+ if(!item.cloudStoragePath)return;
+ const items=await loadCentralVideoRecords();
+ const now=new Date().toISOString();
+ const row={
+  storage_path:item.cloudStoragePath,file_name:item.name,file_size:Number(item.size||0),
+  mime_type:item.type||"video/mp4",folder_name:item.folderName||"Sans dossier",
+  series:item.series||null,season:item.season??null,episode:item.episode??null,
+  episode_label:item.episodeLabel||null,created_at:item.createdAt?new Date(item.createdAt).toISOString():now,
+  updated_at:now
+ };
+ const index=items.findIndex(entry=>entry.storage_path===row.storage_path);
+ if(index>=0)items[index]={...items[index],...row};else items.push(row);
+ await saveCentralVideoRecords(items);
+}
+async function updateCentralVideoMetadata(item){
+ await upsertCentralVideoRecord(item);
+ if(!item.cloudStoragePath)return;
+ const {data:entry,error}=await tvSupabase.from("storage_file_index").select("id,metadata")
+  .eq("owner_id",tvCurrentUser.id).eq("app_slug",TV_STORAGE_APP_SLUG)
+  .eq("canonical_path",item.cloudStoragePath).maybeSingle();
+ if(error)throw error;
+ if(entry?.id){
+  const {error:updateError}=await tvSupabase.from("storage_file_index").update({
+   metadata:{...(entry.metadata||{}),...centralVideoMetadata(item)},updated_at:new Date().toISOString()
+  }).eq("id",entry.id);
+  if(updateError)throw updateError;
+ }
+}
+async function removeCentralVideoRecord(path){
+ const items=await loadCentralVideoRecords();
+ await saveCentralVideoRecords(items.filter(entry=>entry.storage_path!==path));
+ const {data:entry,error}=await tvSupabase.from("storage_file_index").select("id,metadata")
+  .eq("owner_id",tvCurrentUser.id).eq("app_slug",TV_STORAGE_APP_SLUG).eq("canonical_path",path).maybeSingle();
+ if(error)throw error;
+ if(entry?.id){
+  const {error:updateError}=await tvSupabase.from("storage_file_index").update({
+   metadata:{...(entry.metadata||{}),library_status:"removed"},updated_at:new Date().toISOString()
+  }).eq("id",entry.id);
+  if(updateError)throw updateError;
+ }
+}
 function openTvAccount(){
  showModal("Univers films et séries",
   '<p class="empty" id="tvAccountStatus">'+(tvCurrentUser?'Connecté à Univers : '+escapeHtml(tvCurrentUser.email||"compte actif"):'La connexion est gérée par Univers. Revenez dans Univers pour ouvrir cette application.')+'</p>'+
@@ -578,7 +678,7 @@ async function requestCentralAppSession(){
  if(window.parent===window)return null;
  let parentOrigin="";try{parentOrigin=new URL(document.referrer).origin}catch{}
  if(!["https://univers.rodolphetorrestirado.com","https://www.univers.rodolphetorrestirado.com"].includes(parentOrigin))return null;
- const nonce=crypto.randomUUID();
+ const nonce=window.crypto?.randomUUID?.()||String(Date.now())+'-'+Math.random().toString(36).slice(2);
  return await new Promise(resolve=>{
   let settled=false;
   const finish=value=>{if(settled)return;settled=true;clearTimeout(timer);window.removeEventListener("message",listener);resolve(value)};
